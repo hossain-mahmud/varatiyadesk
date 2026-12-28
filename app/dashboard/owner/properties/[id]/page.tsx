@@ -4,11 +4,12 @@ import { requireRole } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { UnitsManager } from "@/components/owner/units-manager";
-import type {
-  PropertyRecord,
-  PropertyType,
-  UnitRecord,
-  UnitStatus,
+import {
+  normalizeDefaultUtilities,
+  type PropertyRecord,
+  type PropertyType,
+  type UnitRecord,
+  type UnitStatus,
 } from "@/lib/types/property";
 
 interface PropertyDetailsPageProps {
@@ -72,7 +73,7 @@ async function PropertyDetailsContent({
 
   const { data: unitRows, error: unitError } = await supabase
     .from("units")
-    .select("id, property_id, unit_name, base_rent, status")
+    .select("id, property_id, unit_name, base_rent, status, default_utilities")
     .eq("property_id", row.id)
     .order("unit_name", { ascending: true });
 
@@ -111,6 +112,7 @@ async function PropertyDetailsContent({
     status: (["occupied", "vacant", "maintenance"].includes(u.status)
       ? u.status
       : "vacant") as UnitStatus,
+    default_utilities: normalizeDefaultUtilities(u.default_utilities),
   }));
 
   return <UnitsManager property={property} units={units} />;

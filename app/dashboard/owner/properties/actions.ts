@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { PropertyType, UnitStatus } from "@/lib/types/property";
+import type {
+  DefaultUtilityItem,
+  PropertyType,
+  UnitStatus,
+} from "@/lib/types/property";
 
 export interface ActionResult {
   success: boolean;
@@ -253,6 +257,7 @@ export async function createUnitAction(input: {
   unit_name: string;
   base_rent: number;
   status: UnitStatus;
+  default_utilities?: DefaultUtilityItem[];
 }): Promise<ActionResult> {
   const { supabase, user, error: authError } = await getAuthenticatedOwner();
   if (authError || !user) {
@@ -270,6 +275,14 @@ export async function createUnitAction(input: {
   if (!["occupied", "vacant", "maintenance"].includes(input.status)) {
     return { success: false, error: "Invalid unit status." };
   }
+
+  const defaultUtilities = (input.default_utilities ?? [])
+    .map((u) => ({
+      bill_type: u.bill_type.trim(),
+      amount: Number(u.amount) || 0,
+      is_variable: Boolean(u.is_variable),
+    }))
+    .filter((u) => u.bill_type.length > 0);
 
   // Verify owner owns this property
   const { data: property, error: propError } = await supabase
@@ -291,6 +304,7 @@ export async function createUnitAction(input: {
     unit_name: unitName,
     base_rent: baseRent,
     status: input.status,
+    default_utilities: defaultUtilities,
   });
 
   if (insertError) {
@@ -308,6 +322,7 @@ export async function updateUnitAction(input: {
   unit_name: string;
   base_rent: number;
   status: UnitStatus;
+  default_utilities?: DefaultUtilityItem[];
 }): Promise<ActionResult> {
   const { supabase, user, error: authError } = await getAuthenticatedOwner();
   if (authError || !user) {
@@ -325,6 +340,14 @@ export async function updateUnitAction(input: {
   if (!["occupied", "vacant", "maintenance"].includes(input.status)) {
     return { success: false, error: "Invalid unit status." };
   }
+
+  const defaultUtilities = (input.default_utilities ?? [])
+    .map((u) => ({
+      bill_type: u.bill_type.trim(),
+      amount: Number(u.amount) || 0,
+      is_variable: Boolean(u.is_variable),
+    }))
+    .filter((u) => u.bill_type.length > 0);
 
   // Verify owner owns this property
   const { data: property, error: propError } = await supabase
@@ -347,6 +370,7 @@ export async function updateUnitAction(input: {
       unit_name: unitName,
       base_rent: baseRent,
       status: input.status,
+      default_utilities: defaultUtilities,
     })
     .eq("id", input.id)
     .eq("property_id", input.property_id);

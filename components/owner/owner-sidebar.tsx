@@ -7,6 +7,7 @@ import {
   Building2,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   MessageSquare,
   Receipt,
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { BrandLogo } from "@/components/brand-logo";
+import { NotificationBell } from "@/components/notification-bell";
 
 interface NavItem {
   label: string;
@@ -37,19 +39,21 @@ const NAV_ITEMS: NavItem[] = [
     label: "Tenants",
     href: "/dashboard/owner/tenants",
     icon: Users,
-    soon: true,
   },
   {
-    label: "Rent & Bills",
-    href: "/dashboard/owner/rent-bills",
+    label: "Billing & Reports",
+    href: "/dashboard/owner/billing",
     icon: Receipt,
-    soon: true,
   },
   {
     label: "Requests",
     href: "/dashboard/owner/requests",
     icon: MessageSquare,
-    soon: true,
+  },
+  {
+    label: "Notices",
+    href: "/dashboard/owner/notices",
+    icon: Megaphone,
   },
 ];
 
@@ -147,7 +151,8 @@ export function OwnerSidebar() {
             <BrandLogo height={26} />
           </Link>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
+          <NotificationBell />
           <ThemeSwitcher />
           <Button
             type="button"
@@ -224,7 +229,10 @@ export function OwnerSidebar() {
               </Link>
               <p className="text-xs text-muted-foreground">Owner Portal</p>
             </div>
-            <ThemeSwitcher />
+            <div className="flex items-center gap-0.5">
+              <NotificationBell />
+              <ThemeSwitcher />
+            </div>
           </div>
           {renderNavLinks()}
         </div>

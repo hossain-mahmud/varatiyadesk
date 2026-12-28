@@ -1,6 +1,7 @@
 import { AuthButton } from "@/components/auth-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { BrandLogo } from "@/components/brand-logo";
+import { NotificationBell } from "@/components/notification-bell";
 import Link from "next/link";
 import { Suspense } from "react";
 
@@ -15,7 +16,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           >
             <BrandLogo height={28} />
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <NotificationBell />
             <ThemeSwitcher />
             <Suspense
               fallback={

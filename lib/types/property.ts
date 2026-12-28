@@ -15,12 +15,35 @@ export interface PropertyRecord {
   unit_count?: number;
 }
 
+export interface DefaultUtilityItem {
+  bill_type: string;
+  amount: number;
+  is_variable?: boolean;
+}
+
 export interface UnitRecord {
   id: string;
   property_id: string;
   unit_name: string;
   base_rent: number;
   status: UnitStatus;
+  default_utilities: DefaultUtilityItem[];
+}
+
+export function normalizeDefaultUtilities(
+  raw: unknown,
+): DefaultUtilityItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> =>
+      Boolean(item && typeof item === "object"),
+    )
+    .map((item) => ({
+      bill_type: String(item.bill_type ?? item.name ?? "").trim(),
+      amount: Number(item.amount ?? 0),
+      is_variable: Boolean(item.is_variable),
+    }))
+    .filter((item) => item.bill_type.length > 0);
 }
 
 export const PROPERTY_TYPE_LABELS: Record<PropertyType, string> = {

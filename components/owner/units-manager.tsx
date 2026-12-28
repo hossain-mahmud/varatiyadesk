@@ -29,10 +29,19 @@ import {
   formatBDT,
   PROPERTY_TYPE_LABELS,
   UNIT_STATUS_LABELS,
+  type DefaultUtilityItem,
   type PropertyRecord,
   type UnitRecord,
   type UnitStatus,
 } from "@/lib/types/property";
+import { getUtilityIcon } from "@/lib/utils/utility-icon";
+
+const PRESET_UTILITIES: DefaultUtilityItem[] = [
+  { bill_type: "Titas Gas", amount: 1080, is_variable: false },
+  { bill_type: "WASA Water", amount: 500, is_variable: false },
+  { bill_type: "Service Charge", amount: 1000, is_variable: false },
+  { bill_type: "DESCO/DPDC Electricity", amount: 0, is_variable: true },
+];
 import {
   createUnitAction,
   deleteUnitAction,
@@ -64,6 +73,9 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
   const [unitName, setUnitName] = useState("");
   const [baseRent, setBaseRent] = useState("0");
   const [status, setStatus] = useState<UnitStatus>("vacant");
+  const [defaultUtilities, setDefaultUtilities] = useState<
+    DefaultUtilityItem[]
+  >([]);
 
   const occupiedCount = units.filter((u) => u.status === "occupied").length;
   const vacantCount = units.filter((u) => u.status === "vacant").length;
@@ -76,6 +88,7 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
     setUnitName("");
     setBaseRent("0");
     setStatus("vacant");
+    setDefaultUtilities([]);
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -85,8 +98,37 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
     setUnitName(unit.unit_name);
     setBaseRent(String(unit.base_rent ?? 0));
     setStatus(unit.status);
+    setDefaultUtilities(unit.default_utilities ?? []);
     setFormError(null);
     setIsModalOpen(true);
+  };
+
+  const addUtilityRow = (preset?: DefaultUtilityItem) => {
+    if (preset) {
+      const exists = defaultUtilities.some(
+        (u) => u.bill_type.toLowerCase() === preset.bill_type.toLowerCase(),
+      );
+      if (exists) return;
+      setDefaultUtilities((prev) => [...prev, { ...preset }]);
+    } else {
+      setDefaultUtilities((prev) => [
+        ...prev,
+        { bill_type: "", amount: 0, is_variable: false },
+      ]);
+    }
+  };
+
+  const updateUtilityRow = (
+    index: number,
+    patch: Partial<DefaultUtilityItem>,
+  ) => {
+    setDefaultUtilities((prev) =>
+      prev.map((item, i) => (i === index ? { ...item, ...patch } : item)),
+    );
+  };
+
+  const removeUtilityRow = (index: number) => {
+    setDefaultUtilities((prev) => prev.filter((_, i) => i !== index));
   };
 
   const closeModal = () => {
@@ -115,12 +157,14 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
             unit_name: unitName,
             base_rent: parsedRent,
             status,
+            default_utilities: defaultUtilities,
           })
         : await createUnitAction({
             property_id: property.id,
             unit_name: unitName,
             base_rent: parsedRent,
             status,
+            default_utilities: defaultUtilities,
           });
 
       if (!result.success) {
@@ -263,6 +307,7 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
                   <tr>
                     <th className="px-4 py-3">Unit Name</th>
                     <th className="px-4 py-3">Base Rent (BDT)</th>
+                    <th className="px-4 py-3">Default Monthly Utilities</th>
                     <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
@@ -276,8 +321,35 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
                       <td className="px-4 py-3 font-medium">
                         {unit.unit_name}
                       </td>
-                      <td className="px-4 py-3 tabular-nums">
+                      <td className="px-4 py-3 tabular-nums whitespace-nowrap">
                         {formatBDT(unit.base_rent)}
+                      </td>
+                      <td className="px-4 py-3">
+                        {unit.default_utilities.length === 0 ? (
+                          <span className="text-xs text-muted-foreground">
+                            None configured
+                          </span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5">
+                            {unit.default_utilities.map((util, idx) => {
+                              const Icon = getUtilityIcon(util.bill_type);
+                              return (
+                                <span
+                                  key={`${util.bill_type}-${idx}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs"
+                                >
+                                  <Icon className="h-3 w-3 text-muted-foreground" />
+                                  <span>{util.bill_type}</span>
+                                  <span className="font-medium tabular-nums">
+                                    {util.is_variable
+                                      ? "(Variable)"
+                                      : formatBDT(util.amount)}
+                                  </span>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <Badge variant={statusBadgeVariant(unit.status)}>
@@ -326,7 +398,7 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
           aria-modal="true"
           aria-labelledby="unit-modal-title"
         >
-          <Card className="w-full max-w-md shadow-xl">
+          <Card className="w-full max-w-xl shadow-xl max-h-[90vh] overflow-y-auto">
             <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
               <div>
                 <CardTitle id="unit-modal-title">
@@ -387,6 +459,109 @@ export function UnitsManager({ property, units }: UnitsManagerProps) {
                     <option value="occupied">Occupied</option>
                     <option value="maintenance">Maintenance</option>
                   </select>
+                </div>
+
+                {/* Default Monthly Utilities */}
+                <div className="space-y-3 rounded-md border border-border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <Label className="text-sm font-medium">
+                        Default Monthly Utilities
+                      </Label>
+                      <p className="text-xs text-muted-foreground">
+                        Auto-added when generating monthly invoices.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => addUtilityRow()}
+                    >
+                      <Plus className="mr-1 h-3.5 w-3.5" />
+                      Custom
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {PRESET_UTILITIES.map((preset) => {
+                      const Icon = getUtilityIcon(preset.bill_type);
+                      return (
+                        <button
+                          key={preset.bill_type}
+                          type="button"
+                          onClick={() => addUtilityRow(preset)}
+                          className="inline-flex items-center gap-1 rounded-md border border-dashed border-border px-2 py-1 text-xs text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+                        >
+                          <Icon className="h-3 w-3" />+ {preset.bill_type}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {defaultUtilities.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      {defaultUtilities.map((item, idx) => {
+                        const Icon = getUtilityIcon(item.bill_type);
+                        return (
+                          <div
+                            key={idx}
+                            className="flex flex-wrap items-center gap-2 sm:flex-nowrap"
+                          >
+                            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            <Input
+                              placeholder="Utility name"
+                              value={item.bill_type}
+                              onChange={(e) =>
+                                updateUtilityRow(idx, {
+                                  bill_type: e.target.value,
+                                })
+                              }
+                              className="min-w-[140px] flex-1"
+                            />
+                            <Input
+                              type="number"
+                              min="0"
+                              step="1"
+                              placeholder="৳"
+                              disabled={item.is_variable}
+                              value={item.is_variable ? "0" : String(item.amount)}
+                              onChange={(e) =>
+                                updateUtilityRow(idx, {
+                                  amount: Number(e.target.value || 0),
+                                })
+                              }
+                              className="w-24 tabular-nums"
+                            />
+                            <label className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(item.is_variable)}
+                                onChange={(e) =>
+                                  updateUtilityRow(idx, {
+                                    is_variable: e.target.checked,
+                                    amount: e.target.checked ? 0 : item.amount,
+                                  })
+                                }
+                                className="h-3.5 w-3.5"
+                              />
+                              Var.
+                            </label>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => removeUtilityRow(idx)}
+                              aria-label="Remove utility"
+                              className="h-8 w-8 shrink-0 text-destructive hover:bg-destructive/10"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {formError && (

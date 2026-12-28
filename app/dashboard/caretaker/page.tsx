@@ -1,5 +1,10 @@
+import Link from "next/link";
 import { requireRole } from "@/lib/auth/server";
+import { createClient } from "@/lib/supabase/server";
+import { formatBDT } from "@/lib/types/property";
+import { getCurrentBillingMonth } from "@/lib/billing/data";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -7,27 +12,97 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Building2, ClipboardList, Receipt, Zap } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  ClipboardList,
+  Receipt,
+  Users,
+} from "lucide-react";
 import { Suspense } from "react";
 
 async function CaretakerDashboardContent() {
   const profile = await requireRole("caretaker");
+  const supabase = await createClient();
+  const currentMonth = getCurrentBillingMonth();
+
+  const { data: properties } = await supabase
+    .from("properties")
+    .select("id")
+    .eq("caretaker_id", profile.id);
+
+  const propIds = (properties ?? []).map((p) => p.id);
+  let activeTenantsCount = 0;
+  let pendingCollection = 0;
+  let unresolvedRequestsCount = 0;
+
+  if (propIds.length > 0) {
+    const { data: units } = await supabase
+      .from("units")
+      .select("id")
+      .in("property_id", propIds);
+    const unitIds = (units ?? []).map((u) => u.id);
+
+    if (unitIds.length > 0) {
+      const [{ data: tenants }, { data: reqs }] = await Promise.all([
+        supabase
+          .from("tenants")
+          .select("id")
+          .in("unit_id", unitIds)
+          .eq("lease_status", "active"),
+        supabase
+          .from("requests")
+          .select("id")
+          .in("unit_id", unitIds)
+          .neq("status", "resolved"),
+      ]);
+
+      activeTenantsCount = (tenants ?? []).length;
+      unresolvedRequestsCount = (reqs ?? []).length;
+
+      const tenantIds = (tenants ?? []).map((t) => t.id);
+      if (tenantIds.length > 0) {
+        const [{ data: rents }, { data: bills }] = await Promise.all([
+          supabase
+            .from("rent_payments")
+            .select("amount_due, amount_paid")
+            .in("tenant_id", tenantIds)
+            .eq("billing_month", currentMonth),
+          supabase
+            .from("utility_bills")
+            .select("amount")
+            .in("unit_id", unitIds)
+            .eq("billing_month", currentMonth)
+            .eq("status", "unpaid"),
+        ]);
+
+        const rentDue = (rents ?? []).reduce(
+          (s, r) =>
+            s + Math.max(0, Number(r.amount_due ?? 0) - Number(r.amount_paid ?? 0)),
+          0,
+        );
+        const utilityDue = (bills ?? []).reduce(
+          (s, b) => s + Number(b.amount ?? 0),
+          0,
+        );
+        pendingCollection = rentDue + utilityDue;
+      }
+    }
+  }
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Caretaker Dashboard
-            </h1>
-            <Badge variant="secondary">Caretaker</Badge>
-          </div>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Welcome back, {profile.name || profile.email}. Oversee assigned
-            buildings, utility bills, rent tracking, and tenant requests.
-          </p>
+      <div>
+        <div className="flex items-center gap-2">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+            Caretaker Overview
+          </h1>
+          <Badge variant="secondary">Caretaker</Badge>
         </div>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Welcome back, {profile.name || profile.email}. Here&apos;s what needs
+          attention across your assigned buildings.
+        </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -39,69 +114,90 @@ async function CaretakerDashboardContent() {
             <Building2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">—</p>
+            <p className="text-2xl font-bold">{propIds.length}</p>
             <CardDescription>Buildings under your care</CardDescription>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Utility Bills</CardTitle>
-            <Zap className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">
+              Active Tenants
+            </CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">—</p>
-            <CardDescription>Gas, water &amp; electricity</CardDescription>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Rent Tracking</CardTitle>
-            <Receipt className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">—</p>
-            <CardDescription>Pending &amp; collected rents</CardDescription>
+            <p className="text-2xl font-bold">{activeTenantsCount}</p>
+            <CardDescription>Current occupied leases</CardDescription>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">
-              Tenant Requests
+              Pending Collections
+            </CardTitle>
+            <Receipt className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold tabular-nums">
+              {formatBDT(pendingCollection)}
+            </p>
+            <CardDescription>Due for {currentMonth}</CardDescription>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium">
+              Unresolved Requests
             </CardTitle>
             <ClipboardList className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">—</p>
-            <CardDescription>Maintenance &amp; support</CardDescription>
+            <p className="text-2xl font-bold">{unresolvedRequestsCount}</p>
+            <CardDescription>Pending &amp; in progress</CardDescription>
           </CardContent>
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Getting Started</CardTitle>
-          <CardDescription>
-            This is a placeholder for your Caretaker dashboard. Assigned
-            property operations, utility billing, and tenant request tools will
-            appear here.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm text-muted-foreground space-y-1">
-          <p>
-            <span className="font-medium text-foreground">Account:</span>{" "}
-            {profile.email}
-          </p>
-          {profile.phone && (
-            <p>
-              <span className="font-medium text-foreground">Phone:</span>{" "}
-              {profile.phone}
-            </p>
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Billing &amp; Collection</CardTitle>
+            <CardDescription>
+              Generate monthly invoices, enter variable utility bills, and
+              receive tenant payments.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild>
+              <Link href="/dashboard/caretaker/billing">
+                Open Billing
+                <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Maintenance Requests</CardTitle>
+            <CardDescription>
+              Review complaints and maintenance issues submitted by tenants and
+              update their status.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button asChild variant="outline">
+              <Link href="/dashboard/caretaker/requests">
+                View Requests
+                <ArrowRight className="ml-1.5 h-4 w-4" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
