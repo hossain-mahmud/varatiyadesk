@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { UserCheck, Wrench, Home, X } from "lucide-react";
+import { Home, Wrench, UserCheck, X } from "lucide-react";
 
 interface DemoAccount {
   role: "Owner" | "Caretaker" | "Tenant";
@@ -48,17 +48,18 @@ export function DemoCredentialsModal({
     setOpen(false);
     if (onSelectAccount) {
       onSelectAccount(email, password);
-    } else {
-      router.push(
-        `/login?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`
-      );
+      return;
     }
+    router.push(
+      `/auth/login?email=${encodeURIComponent(email)}&password=${encodeURIComponent(password)}`
+    );
   };
 
-  const getIcon = (role: DemoAccount["role"]) => {
+  const renderIcon = (role: DemoAccount["role"]) => {
     if (role === "Owner") return <Home className="h-3.5 w-3.5 text-primary" />;
-    if (role === "Caretaker")
+    if (role === "Caretaker") {
       return <Wrench className="h-3.5 w-3.5 text-amber-500" />;
+    }
     return <UserCheck className="h-3.5 w-3.5 text-emerald-500" />;
   };
 
@@ -71,7 +72,6 @@ export function DemoCredentialsModal({
         className="w-full max-w-sm rounded-2xl border border-border bg-background p-4 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header with Cross Icon */}
         <div className="flex items-center justify-between border-b border-border pb-2.5">
           <div>
             <h3 className="text-sm font-semibold tracking-tight">
@@ -91,7 +91,6 @@ export function DemoCredentialsModal({
           </button>
         </div>
 
-        {/* Compact Account Rows */}
         <div className="mt-3 space-y-2">
           {DEMO_ACCOUNTS.map((acc) => (
             <div
@@ -100,7 +99,7 @@ export function DemoCredentialsModal({
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  {getIcon(acc.role)}
+                  {renderIcon(acc.role)}
                   <span className="text-xs font-semibold">{acc.label}</span>
                 </div>
                 <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
