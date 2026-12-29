@@ -33,13 +33,15 @@ const DEMO_ACCOUNTS: DemoAccount[] = [
 ];
 
 interface DemoCredentialsModalProps {
+  defaultOpen?: boolean;
   onSelectAccount?: (email: string, password: string) => void;
 }
 
 export function DemoCredentialsModal({
+  defaultOpen = true,
   onSelectAccount,
 }: DemoCredentialsModalProps) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(defaultOpen);
   const router = useRouter();
 
   if (!open) return null;
