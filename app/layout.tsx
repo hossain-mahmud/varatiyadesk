@@ -9,8 +9,9 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "Next.js and Supabase Starter Kit",
-  description: "The fastest way to build apps with Next.js and Supabase",
+  title: "VaratiyaDesk — Smart Rental & Property Management",
+  description:
+    "Unified rental, utility billing, and property management platform for Dhaka landlords, caretakers, and tenants.",
 };
 
 const geistSans = Geist({

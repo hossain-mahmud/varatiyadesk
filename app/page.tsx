@@ -1,29 +1,34 @@
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import {
   ArrowRight,
   Bell,
   Building2,
-  Check,
   CheckCircle2,
   ClipboardCheck,
-  FileText,
-  Flame,
-  Home as HomeIcon,
   KeyRound,
   Receipt,
   ShieldCheck,
-  UserPlus,
   Users,
   Wrench,
-  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getDashboardPath, isUserRole } from "@/lib/auth/roles";
 import { hasEnvVars } from "@/lib/utils";
+import { BrandLogo } from "@/components/brand-logo";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ThemeSwitcher } from "@/components/theme-switcher";
+
+const HERO_IMAGE_URL =
+  "https://images.unsplash.com/photo-1758448511578-ec292173b70c?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D";
+
+const SHOWCASE_IMAGE_ONE =
+  "https://images.unsplash.com/photo-1758193431393-0aead94a6a1b?q=80&w=806&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D";
+
+const SHOWCASE_IMAGE_TWO =
+  "https://images.unsplash.com/photo-1632398461363-741a64493ab6?q=80&w=738&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D";
 
 async function resolveUserDashboardPath(): Promise<string | null> {
   if (!hasEnvVars) return null;
@@ -53,39 +58,21 @@ async function resolveUserDashboardPath(): Promise<string | null> {
   }
 }
 
-async function NavAuthActions() {
+async function NavAuthButton() {
   const dashboardPath = await resolveUserDashboardPath();
 
-  if (dashboardPath) {
-    return (
-      <Button asChild size="sm" className="shrink-0">
-        <Link href={dashboardPath}>
-          Go to Dashboard
-          <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-        </Link>
-      </Button>
-    );
-  }
-
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/auth/login">Log In</Link>
-      </Button>
-      <Button asChild size="sm">
-        <Link href="/auth/sign-up">Get Started</Link>
-      </Button>
-    </div>
+    <Button asChild size="sm" className="shrink-0">
+      <Link href={dashboardPath ?? "/auth/login"}>
+        {dashboardPath ? "Go to Dashboard" : "Log In"}
+        <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+      </Link>
+    </Button>
   );
 }
 
 function NavAuthFallback() {
-  return (
-    <div className="flex shrink-0 items-center gap-2">
-      <div className="h-8 w-16 animate-pulse rounded-md bg-muted" />
-      <div className="h-8 w-24 animate-pulse rounded-md bg-muted" />
-    </div>
-  );
+  return <div className="h-8 w-24 shrink-0 animate-pulse rounded-md bg-muted" />;
 }
 
 async function HeroPrimaryCta() {
@@ -93,8 +80,8 @@ async function HeroPrimaryCta() {
 
   return (
     <Button asChild size="lg" className="h-11 px-6">
-      <Link href={dashboardPath ?? "/auth/sign-up"}>
-        {dashboardPath ? "Go to Dashboard" : "Start Managing Free"}
+      <Link href={dashboardPath ?? "/auth/login"}>
+        {dashboardPath ? "Go to Dashboard" : "Log In to Portal"}
         <ArrowRight className="ml-2 h-4 w-4" />
       </Link>
     </Button>
@@ -104,8 +91,8 @@ async function HeroPrimaryCta() {
 function HeroPrimaryCtaFallback() {
   return (
     <Button asChild size="lg" className="h-11 px-6">
-      <Link href="/auth/sign-up">
-        Start Managing Free
+      <Link href="/auth/login">
+        Log In to Portal
         <ArrowRight className="ml-2 h-4 w-4" />
       </Link>
     </Button>
@@ -114,96 +101,66 @@ function HeroPrimaryCtaFallback() {
 
 const FEATURES = [
   {
-    title: "Multi-Property & Unit Tracking",
+    title: "Multi-Property Management",
     description:
-      "Manage buildings, flats, plots, and occupancy status in real time from a single clean dashboard.",
+      "Organize buildings, flats, and plots with live occupancy visibility from one clean dashboard.",
     icon: Building2,
   },
   {
-    title: "Unified Monthly Invoices",
+    title: "Automated Monthly Utility & Rent Invoices (৳)",
     description:
-      "Combine base rent with Gas, Water, Electricity, and Service charges into one printable PDF receipt.",
+      "Combine base rent with Gas, Water, Electricity, and Service charges into printable BDT receipts.",
     icon: Receipt,
   },
   {
     title: "Caretaker Collection Workflow",
     description:
-      "Assign caretakers to buildings so they can record payments and update variable meter bills on the go.",
+      "Assign caretakers to buildings to log full or partial rent payments and update meter bills on site.",
     icon: ClipboardCheck,
   },
   {
-    title: "Direct Tenant Onboarding",
+    title: "Maintenance Desk",
     description:
-      "Owners create tenant accounts directly with instant credentials—zero messy signup friction.",
-    icon: UserPlus,
-  },
-  {
-    title: "Maintenance & Complaint Desk",
-    description:
-      "Tenants report issues with clear status tracking from Pending to In Progress and Resolved.",
+      "Tenants report issues directly with clear status tracking from Pending to In Progress and Resolved.",
     icon: Wrench,
   },
   {
-    title: "Instant Notices & Alerts",
+    title: "Instant Notifications",
     description:
-      "Broadcast building announcements and automated billing alerts directly via the Notification Bell.",
+      "Broadcast building notices and billing updates right through the in-app Notification Bell.",
     icon: Bell,
-  },
-] as const;
-
-const STEPS = [
-  {
-    step: "01",
-    title: "Set up properties & units",
-    description:
-      "Add your buildings, define each flat with base rent, and monitor vacant vs. occupied status instantly.",
-  },
-  {
-    step: "02",
-    title: "Assign caretakers & tenants",
-    description:
-      "Link caretakers to buildings and onboard tenants directly so everyone sees only what matters to them.",
-  },
-  {
-    step: "03",
-    title: "Bill, collect & track",
-    description:
-      "Generate monthly invoices with utility charges, log payments, and resolve maintenance requests smoothly.",
   },
 ] as const;
 
 const ROLES = [
   {
     name: "Property Owner",
-    tagline: "Full visibility across every building, unit, and taka.",
+    tagline: "Complete oversight across every building, unit, and taka.",
     icon: ShieldCheck,
-    accent: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
     points: [
-      "Monitor occupancy, collected rent, and dues in real time",
-      "Assign caretakers and onboard tenants with instant access",
-      "Broadcast notices and export unified monthly invoices",
+      "Track occupancy, monthly collections, and pending dues in real time",
+      "Provision caretaker and tenant accounts directly with zero friction",
+      "Broadcast building notices and review unified monthly invoices",
     ],
   },
   {
     name: "Caretaker",
-    tagline: "Simple day-to-day tools for on-site building management.",
+    tagline: "Focused tools for smooth on-site building operations.",
     icon: KeyRound,
-    accent: "bg-slate-500/10 text-slate-700 dark:text-slate-300",
     points: [
-      "Update variable utility meter bills every billing cycle",
-      "Record full or partial rent payments with instant receipts",
-      "Track and follow up on tenant maintenance requests",
+      "Update variable utility meter bills each billing cycle",
+      "Record rent collections with instant receipt tracking",
+      "Respond to and update tenant maintenance requests",
     ],
   },
   {
     name: "Tenant",
-    tagline: "Transparent bills, receipts, and faster issue resolution.",
+    tagline: "Clear itemized bills and faster issue resolution.",
     icon: Users,
-    accent: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400",
     points: [
-      "View itemized monthly rent and utility breakdowns",
-      "Download printable payment receipts whenever needed",
-      "Submit maintenance complaints and track live status",
+      "View monthly rent and utility breakdowns anytime",
+      "Access printable payment receipts for every cycle",
+      "Submit maintenance complaints and follow live status updates",
     ],
   },
 ] as const;
@@ -211,65 +168,57 @@ const ROLES = [
 export default function Home() {
   return (
     <div className="min-h-screen overflow-x-clip bg-background text-foreground">
-      {/* Minimal Sticky Navbar */}
-      <header className="sticky top-0 z-40 border-b border-border/80 bg-background/85 backdrop-blur-md">
+      {/* Sticky Top Navbar */}
+      <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2.5 text-sm font-semibold tracking-tight"
+            className="inline-flex shrink-0 items-center transition-opacity hover:opacity-85"
           >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white shadow-sm">
-              <Building2 className="h-4 w-4" />
-            </span>
-            <span className="text-base font-semibold">VaratiyaDesk</span>
+            <BrandLogo height={28} />
           </Link>
 
-          <nav
-            aria-label="Primary"
-            className="hidden items-center gap-7 text-sm font-medium text-muted-foreground md:flex"
-          >
-            <a
-              href="#features"
-              className="transition-colors hover:text-foreground"
+          <div className="flex items-center gap-2 sm:gap-5">
+            <nav
+              aria-label="Primary"
+              className="hidden items-center gap-6 text-sm font-medium text-muted-foreground sm:flex"
             >
-              Features
-            </a>
-            <a
-              href="#how-it-works"
-              className="transition-colors hover:text-foreground"
-            >
-              How It Works
-            </a>
-            <a
-              href="#roles"
-              className="transition-colors hover:text-foreground"
-            >
-              Roles
-            </a>
-          </nav>
+              <a
+                href="#features"
+                className="transition-colors hover:text-foreground"
+              >
+                Features
+              </a>
+              <a
+                href="#roles"
+                className="transition-colors hover:text-foreground"
+              >
+                Roles
+              </a>
+            </nav>
 
-          <Suspense fallback={<NavAuthFallback />}>
-            <NavAuthActions />
-          </Suspense>
+            <div className="flex items-center gap-2">
+              <ThemeSwitcher />
+              <Suspense fallback={<NavAuthFallback />}>
+                <NavAuthButton />
+              </Suspense>
+            </div>
+          </div>
         </div>
       </header>
 
       <main>
         {/* Hero Section */}
-        <section className="relative border-b border-border/60">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.08),transparent_60%)]"
-          />
-          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-16 sm:px-6 sm:py-24 lg:grid-cols-12 lg:gap-10 lg:px-8 lg:py-28">
+        <section className="border-b border-border">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-24">
             {/* Left Copy */}
             <div className="space-y-6 lg:col-span-6">
               <Badge
                 variant="secondary"
-                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+                className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                Smart Rental &amp; Property Management
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                Private Property Management Portal
               </Badge>
 
               <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-5xl sm:leading-[1.1]">
@@ -277,8 +226,8 @@ export default function Home() {
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                One unified platform for Property Owners, Caretakers, and
-                Tenants—automate monthly invoices, track utility bills, collect
+                A unified workspace for Property Owners, Caretakers, and Tenants
+                in Dhaka—automate monthly invoices, track utility bills, collect
                 rent, and resolve maintenance requests effortlessly.
               </p>
 
@@ -286,106 +235,68 @@ export default function Home() {
                 <Suspense fallback={<HeroPrimaryCtaFallback />}>
                   <HeroPrimaryCta />
                 </Suspense>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="lg"
-                  className="h-11 px-6"
-                >
-                  <a href="#features">Explore Features</a>
-                </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Built for Dhaka landlords
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Role-based dashboards
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                  Printable BDT receipts
-                </span>
-              </div>
+              <p className="text-xs text-muted-foreground">
+                Invite-only access &middot; Accounts are provisioned directly by
+                your building owner or administrator.
+              </p>
             </div>
 
-            {/* Right Preview Card */}
+            {/* Right Architectural Visual + Floating UI Status Card */}
             <div className="relative lg:col-span-6">
-              <div className="relative mx-auto max-w-md lg:ml-auto lg:mr-0">
-                {/* Floating live notification pill */}
-                <div className="mb-3 flex justify-end">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs shadow-sm">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                      <Bell className="h-3 w-3" />
-                    </span>
-                    <span className="font-medium text-foreground">
-                      Rent payment recorded
-                    </span>
-                    <span className="text-muted-foreground">&middot; 2m ago</span>
-                  </div>
+              <div className="relative mx-auto max-w-lg lg:ml-auto lg:mr-0">
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-muted shadow-lg sm:aspect-[5/4]">
+                  <Image
+                    src={HERO_IMAGE_URL}
+                    alt="Modern residential apartment building"
+                    fill
+                    priority
+                    sizes="(max-width: 1024px) 100vw, 50vw"
+                    className="object-cover"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
+                  />
                 </div>
 
-                {/* Mockup Card */}
-                <div className="rounded-2xl border border-border bg-card p-5 shadow-lg shadow-slate-900/5 sm:p-6">
-                  <div className="flex items-start justify-between gap-3 border-b border-border pb-4">
-                    <div className="flex items-start gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                        <HomeIcon className="h-5 w-5" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold">
-                          Greenview Apartments &bull; Flat 4B
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          Monthly Invoice &middot; December 2026
-                        </p>
-                      </div>
+                {/* Floating Live Status Card */}
+                <div className="relative mx-4 -mt-12 rounded-xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur-md sm:mx-6 sm:-mt-16 sm:p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">
+                        Greenview Apartments &bull; Flat 4B
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Live Rent &amp; Utility Status &middot; Dec 2026
+                      </p>
                     </div>
-                    <Badge className="shrink-0 gap-1 border-emerald-500/20 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/15 dark:text-emerald-400">
+                    <Badge
+                      variant="secondary"
+                      className="shrink-0 gap-1 text-xs"
+                    >
                       <CheckCircle2 className="h-3 w-3" />
                       Paid
                     </Badge>
                   </div>
 
-                  <div className="divide-y divide-border/70 py-2 text-sm">
-                    <div className="flex items-center justify-between py-2.5">
-                      <span className="flex items-center gap-2.5 text-muted-foreground">
-                        <FileText className="h-4 w-4 text-slate-500" />
-                        Base Rent
-                      </span>
-                      <span className="font-medium tabular-nums">৳22,000</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <span className="flex items-center gap-2.5 text-muted-foreground">
-                        <Flame className="h-4 w-4 text-amber-500" />
-                        Titas Gas
-                      </span>
-                      <span className="font-medium tabular-nums">৳1,080</span>
-                    </div>
-                    <div className="flex items-center justify-between py-2.5">
-                      <span className="flex items-center gap-2.5 text-muted-foreground">
-                        <Zap className="h-4 w-4 text-sky-500" />
-                        DESCO Electricity
-                      </span>
-                      <span className="font-medium tabular-nums">৳2,450</span>
-                    </div>
-                  </div>
-
-                  <div className="mt-1 flex items-center justify-between rounded-xl bg-muted/60 px-4 py-3">
+                  <div className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-3 text-xs">
                     <div>
-                      <p className="text-xs text-muted-foreground">
-                        Total Settled
-                      </p>
-                      <p className="text-lg font-bold tabular-nums tracking-tight">
-                        ৳25,530
+                      <p className="text-muted-foreground">Base Rent</p>
+                      <p className="mt-0.5 font-semibold tabular-nums">
+                        ৳22,000
                       </p>
                     </div>
-                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground shadow-sm">
-                      <Receipt className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                      PDF Receipt
+                    <div>
+                      <p className="text-muted-foreground">Utilities</p>
+                      <p className="mt-0.5 font-semibold tabular-nums">
+                        ৳3,530
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-muted-foreground">Total</p>
+                      <p className="mt-0.5 font-bold tabular-nums">৳25,530</p>
                     </div>
                   </div>
                 </div>
@@ -394,32 +305,30 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Core Features Grid */}
-        <section
-          id="features"
-          className="scroll-mt-16 border-b border-border/60 py-16 sm:py-24"
-        >
+        {/* Feature & Property Showcase Section */}
+        <section id="features" className="scroll-mt-16 border-b border-border py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Features
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Platform Capabilities
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                Everything you need to run your buildings calmly
+                Built for calm, transparent building operations
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Purpose-built workflows for monthly rent, utility bills,
-                caretaker coordination, and tenant communication.
+                Every workflow needed to manage residential flats, utility
+                charges, rent collection, and tenant support in one place.
               </p>
             </div>
 
+            {/* 5 Core Feature Cards */}
             <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map(({ title, description, icon: Icon }) => (
                 <article
                   key={title}
-                  className="group rounded-xl border border-border bg-card p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-500/30 hover:shadow-md"
+                  className="rounded-xl border border-border bg-card p-6 transition-shadow hover:shadow-md"
                 >
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted/60 text-foreground transition-colors group-hover:border-emerald-500/30 group-hover:bg-emerald-500/10 group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
                     <Icon className="h-5 w-5" />
                   </div>
                   <h3 className="mt-4 text-base font-semibold tracking-tight">
@@ -430,82 +339,117 @@ export default function Home() {
                   </p>
                 </article>
               ))}
-            </div>
-          </div>
-        </section>
 
-        {/* How It Works */}
-        <section
-          id="how-it-works"
-          className="scroll-mt-16 border-b border-border/60 bg-muted/30 py-16 sm:py-20"
-        >
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-xl">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                How It Works
-              </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                Up and running in three simple steps
-              </h2>
-            </div>
-
-            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-3">
-              {STEPS.map(({ step, title, description }) => (
-                <div
-                  key={step}
-                  className="rounded-xl border border-border bg-card p-6"
-                >
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-500/10 text-xs font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
-                    {step}
-                  </span>
-                  <h3 className="mt-4 text-base font-semibold">{title}</h3>
+              {/* Summary highlight card filling the 6th grid slot neatly */}
+              <div className="flex flex-col justify-between rounded-xl border border-border bg-muted/50 p-6">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Dhaka-Ready
+                  </p>
+                  <h3 className="mt-2 text-base font-semibold tracking-tight">
+                    Designed around local rent &amp; utility workflows
+                  </h3>
                   <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {description}
+                    Track Titas Gas, WASA Water, DESCO/DPDC Electricity, and
+                    service charges in BDT (৳) alongside monthly rent.
                   </p>
                 </div>
-              ))}
+                <div className="mt-5">
+                  <Button asChild variant="outline" size="sm">
+                    <Link href="/auth/login">
+                      Access Portal
+                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Architectural & Interior Visual Showcase */}
+            <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
+              <figure className="group overflow-hidden rounded-2xl border border-border bg-card">
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+                  <Image
+                    src={SHOWCASE_IMAGE_ONE}
+                    alt="Modern residential building exterior"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <figcaption className="flex items-center justify-between gap-4 p-5">
+                  <div>
+                    <p className="text-sm font-semibold">
+                      Portfolio-wide visibility
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Monitor buildings, floors, and unit occupancy across Dhaka.
+                    </p>
+                  </div>
+                  <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </figcaption>
+              </figure>
+
+              <figure className="group overflow-hidden rounded-2xl border border-border bg-card">
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+                  <Image
+                    src={SHOWCASE_IMAGE_TWO}
+                    alt="Bright modern apartment interior"
+                    fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <figcaption className="flex items-center justify-between gap-4 p-5">
+                  <div>
+                    <p className="text-sm font-semibold">
+                      Better experience for residents
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Clear monthly statements and fast maintenance resolution.
+                    </p>
+                  </div>
+                  <Receipt className="h-4 w-4 shrink-0 text-muted-foreground" />
+                </figcaption>
+              </figure>
             </div>
           </div>
         </section>
 
-        {/* Role-Based Workflow Section */}
+        {/* Role Overview */}
         <section id="roles" className="scroll-mt-16 py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                Roles
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Role-Based Access
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                Tailored dashboards for every person in the building
+                Tailored dashboards for every role
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Each role gets a focused workspace backed by secure permissions
-                so sensitive property records stay protected.
+                Protected by row-level security so owners, caretakers, and
+                tenants only see the tools and records assigned to them.
               </p>
             </div>
 
             <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-              {ROLES.map(({ name, tagline, icon: Icon, accent, points }) => (
+              {ROLES.map(({ name, tagline, icon: Icon, points }) => (
                 <div
                   key={name}
                   className="flex flex-col rounded-xl border border-border bg-card p-6 transition-shadow hover:shadow-md"
                 >
                   <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${accent}`}
-                    >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
                       <Icon className="h-5 w-5" />
                     </div>
-                    <div>
-                      <h3 className="text-base font-semibold">{name}</h3>
-                    </div>
+                    <h3 className="text-base font-semibold">{name}</h3>
                   </div>
                   <p className="mt-3 text-sm text-muted-foreground">{tagline}</p>
 
-                  <ul className="mt-5 space-y-2.5 border-t border-border/70 pt-5 text-sm">
+                  <ul className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
                     {points.map((point) => (
                       <li key={point} className="flex items-start gap-2.5">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-foreground/70" />
                         <span className="text-foreground/90">{point}</span>
                       </li>
                     ))}
@@ -517,18 +461,15 @@ export default function Home() {
         </section>
       </main>
 
-      {/* Clean Minimal Footer */}
+      {/* Minimal Footer */}
       <footer className="border-t border-border bg-muted/20">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 py-10 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex flex-col items-center gap-2 sm:items-start">
             <Link
               href="/"
-              className="flex items-center gap-2 text-sm font-semibold"
+              className="inline-flex items-center transition-opacity hover:opacity-85"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-emerald-600 text-white">
-                <Building2 className="h-3.5 w-3.5" />
-              </span>
-              VaratiyaDesk
+              <BrandLogo height={24} />
             </Link>
             <p className="text-xs text-muted-foreground">
               Built with Next.js &amp; Supabase &bull; Dhaka, Bangladesh
@@ -554,13 +495,6 @@ export default function Home() {
             >
               Log In
             </Link>
-            <Link
-              href="/auth/sign-up"
-              className="transition-colors hover:text-foreground"
-            >
-              Get Started
-            </Link>
-            <ThemeSwitcher />
           </div>
         </div>
       </footer>
