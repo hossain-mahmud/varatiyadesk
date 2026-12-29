@@ -5,8 +5,8 @@ import { BrandLogo } from "@/components/brand-logo";
 import { LoginForm } from "@/components/login-form";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 
-const HERO_IMAGE_URL =
-  "https://images.unsplash.com/photo-1758448511578-ec292173b70c?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D";
+const LOGIN_VISUAL_URL =
+  "https://images.unsplash.com/photo-1632398461363-741a64493ab6?q=80&w=738&auto=format&fit=crop";
 
 export default function LoginPage() {
   return (
@@ -40,7 +40,7 @@ export default function LoginPage() {
       {/* Right Executive Visual Panel */}
       <div className="relative hidden overflow-hidden bg-muted lg:block">
         <Image
-          src={HERO_IMAGE_URL}
+          src={LOGIN_VISUAL_URL}
           alt="Modern residential apartment architecture in Dhaka"
           fill
           priority

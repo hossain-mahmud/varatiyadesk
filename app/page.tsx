@@ -10,8 +10,10 @@ import {
   KeyRound,
   Receipt,
   ShieldCheck,
+  UserPlus,
   Users,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getDashboardPath, isUserRole } from "@/lib/auth/roles";
@@ -22,13 +24,20 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 const HERO_IMAGE_URL =
-  "https://images.unsplash.com/photo-1758448511578-ec292173b70c?q=80&w=880&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D";
+  "https://images.unsplash.com/photo-1758448511578-ec292173b70c?q=80&w=880&auto=format&fit=crop";
 
-const SHOWCASE_IMAGE_ONE =
-  "https://images.unsplash.com/photo-1758193431393-0aead94a6a1b?q=80&w=806&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D";
+const OWNER_ROLE_IMAGE =
+  "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?q=80&w=800&auto=format&fit=crop";
 
-const SHOWCASE_IMAGE_TWO =
-  "https://images.unsplash.com/photo-1632398461363-741a64493ab6?q=80&w=738&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=NHwxMjA3fDA%3D";
+const CARETAKER_ROLE_IMAGE =
+  "https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=800&auto=format&fit=crop";
+
+const TENANT_ROLE_IMAGE = "/tenant-family.jpg";
+
+const INTERIOR_SHOWCASE_IMAGE =
+  "https://images.unsplash.com/photo-1758193431393-0aead94a6a1b?q=80&w=806&auto=format&fit=crop";
+
+const LIFESTYLE_SHOWCASE_IMAGE = "/couple-living-room.jpg";
 
 async function resolveUserDashboardPath(): Promise<string | null> {
   if (!hasEnvVars) return null;
@@ -99,24 +108,69 @@ function HeroPrimaryCtaFallback() {
   );
 }
 
+const ROLES = [
+  {
+    name: "Property Owners",
+    tagline: "Complete visibility across every building, unit, and taka.",
+    icon: ShieldCheck,
+    image: OWNER_ROLE_IMAGE,
+    alt: "Property owner reviewing building analytics on laptop and tablet",
+    points: [
+      "Multi-building oversight with live occupancy tracking",
+      "1-click monthly ৳ utility & rent invoice generation",
+      "Real-time revenue collection and due monitoring",
+    ],
+  },
+  {
+    name: "Caretakers & Managers",
+    tagline: "Focused tools for calm day-to-day building operations.",
+    icon: KeyRound,
+    image: CARETAKER_ROLE_IMAGE,
+    alt: "Building caretaker and maintenance specialist on duty",
+    points: [
+      "Record monthly gas, water, and electricity meter readings",
+      "Collect and log full or partial rent payments on site",
+      "Update and resolve flat maintenance issues efficiently",
+    ],
+  },
+  {
+    name: "Tenants & Families",
+    tagline: "Transparent bills, receipts, and faster support at home.",
+    icon: Users,
+    image: TENANT_ROLE_IMAGE,
+    alt: "Happy family relaxing together in a modern Dhaka apartment living room",
+    points: [
+      "Transparent digital rent and utility receipts every month",
+      "Complete payment history accessible anytime",
+      "Instant complaint & maintenance ticket tracking",
+    ],
+  },
+] as const;
+
 const FEATURES = [
   {
-    title: "Multi-Property Management",
+    title: "Multi-Property Tracking",
     description:
       "Organize buildings, flats, and plots with live occupancy visibility from one clean dashboard.",
     icon: Building2,
   },
   {
-    title: "Automated Monthly Utility & Rent Invoices (৳)",
+    title: "Unified ৳ Utility Invoices",
     description:
       "Combine base rent with Gas, Water, Electricity, and Service charges into printable BDT receipts.",
     icon: Receipt,
   },
   {
-    title: "Caretaker Collection Workflow",
+    title: "Caretaker Collection",
     description:
-      "Assign caretakers to buildings to log full or partial rent payments and update meter bills on site.",
+      "Assign caretakers to buildings to log rent payments and update variable meter bills on site.",
     icon: ClipboardCheck,
+  },
+  {
+    title: "Direct Tenant Provisioning",
+    description:
+      "Owners create tenant accounts directly with assigned credentials—no public signup friction.",
+    icon: UserPlus,
   },
   {
     title: "Maintenance Desk",
@@ -127,41 +181,8 @@ const FEATURES = [
   {
     title: "Instant Notifications",
     description:
-      "Broadcast building notices and billing updates right through the in-app Notification Bell.",
+      "Broadcast building notices and automated billing alerts via the in-app Notification Bell.",
     icon: Bell,
-  },
-] as const;
-
-const ROLES = [
-  {
-    name: "Property Owner",
-    tagline: "Complete oversight across every building, unit, and taka.",
-    icon: ShieldCheck,
-    points: [
-      "Track occupancy, monthly collections, and pending dues in real time",
-      "Provision caretaker and tenant accounts directly with zero friction",
-      "Broadcast building notices and review unified monthly invoices",
-    ],
-  },
-  {
-    name: "Caretaker",
-    tagline: "Focused tools for smooth on-site building operations.",
-    icon: KeyRound,
-    points: [
-      "Update variable utility meter bills each billing cycle",
-      "Record rent collections with instant receipt tracking",
-      "Respond to and update tenant maintenance requests",
-    ],
-  },
-  {
-    name: "Tenant",
-    tagline: "Clear itemized bills and faster issue resolution.",
-    icon: Users,
-    points: [
-      "View monthly rent and utility breakdowns anytime",
-      "Access printable payment receipts for every cycle",
-      "Submit maintenance complaints and follow live status updates",
-    ],
   },
 ] as const;
 
@@ -208,7 +229,7 @@ export default function Home() {
       </header>
 
       <main>
-        {/* Hero Section */}
+        {/* Hero Section (2-Column Split) */}
         <section className="border-b border-border">
           <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 px-4 py-14 sm:px-6 sm:py-20 lg:grid-cols-12 lg:gap-12 lg:px-8 lg:py-24">
             {/* Left Copy */}
@@ -218,7 +239,7 @@ export default function Home() {
                 className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                Private Property Management Portal
+                Smart Rental &amp; Property Management &bull; Dhaka
               </Badge>
 
               <h1 className="text-balance text-3xl font-bold tracking-tight sm:text-5xl sm:leading-[1.1]">
@@ -226,8 +247,8 @@ export default function Home() {
               </h1>
 
               <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-                A unified workspace for Property Owners, Caretakers, and Tenants
-                in Dhaka—automate monthly invoices, track utility bills, collect
+                A unified portal for Property Owners, Caretakers, and
+                Tenants—automate monthly invoices, track utility bills, collect
                 rent, and resolve maintenance requests effortlessly.
               </p>
 
@@ -243,13 +264,13 @@ export default function Home() {
               </p>
             </div>
 
-            {/* Right Architectural Visual + Floating UI Status Card */}
+            {/* Right Apartment Exterior + Floating Glassmorphic Badges */}
             <div className="relative lg:col-span-6">
               <div className="relative mx-auto max-w-lg lg:ml-auto lg:mr-0">
-                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-muted shadow-lg sm:aspect-[5/4]">
+                <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-muted shadow-xl sm:aspect-[5/4]">
                   <Image
                     src={HERO_IMAGE_URL}
-                    alt="Modern residential apartment building"
+                    alt="Modern residential apartment building exterior"
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 50vw"
@@ -257,46 +278,27 @@ export default function Home() {
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent"
+                    className="absolute inset-0 bg-gradient-to-t from-black/50 via-black/10 to-transparent"
                   />
-                </div>
 
-                {/* Floating Live Status Card */}
-                <div className="relative mx-4 -mt-12 rounded-xl border border-border bg-card/95 p-4 shadow-xl backdrop-blur-md sm:mx-6 sm:-mt-16 sm:p-5">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold">
-                        Greenview Apartments &bull; Flat 4B
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        Live Rent &amp; Utility Status &middot; Dec 2026
-                      </p>
-                    </div>
-                    <Badge
-                      variant="secondary"
-                      className="shrink-0 gap-1 text-xs"
-                    >
-                      <CheckCircle2 className="h-3 w-3" />
-                      Paid
-                    </Badge>
+                  {/* Top-left floating glassmorphic badge */}
+                  <div className="absolute left-3 top-3 inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/45 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md sm:left-4 sm:top-4">
+                    <Receipt className="h-3.5 w-3.5 shrink-0 text-white/90" />
+                    <span className="tabular-nums">Monthly Rent: ৳22,000</span>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-3 gap-3 border-t border-border pt-3 text-xs">
-                    <div>
-                      <p className="text-muted-foreground">Base Rent</p>
-                      <p className="mt-0.5 font-semibold tabular-nums">
-                        ৳22,000
-                      </p>
+                  {/* Top-right / bottom floating glassmorphic badges */}
+                  <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 sm:inset-x-4 sm:bottom-4">
+                    <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-black/45 px-3 py-1.5 text-xs font-medium text-white shadow-lg backdrop-blur-md">
+                      <Zap className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                      <span className="tabular-nums">
+                        DESCO Electric: ৳2,450
+                      </span>
                     </div>
-                    <div>
-                      <p className="text-muted-foreground">Utilities</p>
-                      <p className="mt-0.5 font-semibold tabular-nums">
-                        ৳3,530
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-muted-foreground">Total</p>
-                      <p className="mt-0.5 font-bold tabular-nums">৳25,530</p>
+
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/35 bg-emerald-600/85 px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-md">
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                      <span>Status: Paid</span>
                     </div>
                   </div>
                 </div>
@@ -305,23 +307,83 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Feature & Property Showcase Section */}
-        <section id="features" className="scroll-mt-16 border-b border-border py-16 sm:py-24">
+        {/* Human-Centered Role Showcase */}
+        <section id="roles" className="scroll-mt-16 border-b border-border py-16 sm:py-24">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-center">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Platform Capabilities
+                Built for Every Role
               </p>
               <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                Built for calm, transparent building operations
+                Designed around the people inside every building
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Every workflow needed to manage residential flats, utility
-                charges, rent collection, and tenant support in one place.
+                Protected by role-based access so owners, caretakers, and
+                families each get a focused, clutter-free workspace.
               </p>
             </div>
 
-            {/* 5 Core Feature Cards */}
+            <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {ROLES.map(({ name, tagline, icon: Icon, image, alt, points }) => (
+                <article
+                  key={name}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-lg"
+                >
+                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
+                    <Image
+                      src={image}
+                      alt={alt}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 33vw"
+                      className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
+                    />
+                  </div>
+
+                  <div className="flex flex-1 flex-col p-6">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <h3 className="text-base font-semibold tracking-tight">
+                        {name}
+                      </h3>
+                    </div>
+
+                    <p className="mt-3 text-sm text-muted-foreground">
+                      {tagline}
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
+                      {points.map((point) => (
+                        <li key={point} className="flex items-start gap-2.5">
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-foreground/75" />
+                          <span className="text-foreground/90">{point}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Core Features Grid + Interior Showcase */}
+        <section id="features" className="scroll-mt-16 py-16 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Core Features
+              </p>
+              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+                Everything needed for calm, transparent building operations
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                Purpose-built workflows for Dhaka apartments—from monthly BDT
+                billing to caretaker collections and maintenance tickets.
+              </p>
+            </div>
+
             <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map(({ title, description, icon: Icon }) => (
                 <article
@@ -339,39 +401,15 @@ export default function Home() {
                   </p>
                 </article>
               ))}
-
-              {/* Summary highlight card filling the 6th grid slot neatly */}
-              <div className="flex flex-col justify-between rounded-xl border border-border bg-muted/50 p-6">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Dhaka-Ready
-                  </p>
-                  <h3 className="mt-2 text-base font-semibold tracking-tight">
-                    Designed around local rent &amp; utility workflows
-                  </h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    Track Titas Gas, WASA Water, DESCO/DPDC Electricity, and
-                    service charges in BDT (৳) alongside monthly rent.
-                  </p>
-                </div>
-                <div className="mt-5">
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/auth/login">
-                      Access Portal
-                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-                    </Link>
-                  </Button>
-                </div>
-              </div>
             </div>
 
-            {/* Architectural & Interior Visual Showcase */}
+            {/* Interior & Modern Living Showcase */}
             <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
               <figure className="group overflow-hidden rounded-2xl border border-border bg-card">
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
                   <Image
-                    src={SHOWCASE_IMAGE_ONE}
-                    alt="Modern residential building exterior"
+                    src={INTERIOR_SHOWCASE_IMAGE}
+                    alt="Modern residential apartment interior showcase"
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
                     className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
@@ -380,10 +418,11 @@ export default function Home() {
                 <figcaption className="flex items-center justify-between gap-4 p-5">
                   <div>
                     <p className="text-sm font-semibold">
-                      Portfolio-wide visibility
+                      Clarity across every flat
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Monitor buildings, floors, and unit occupancy across Dhaka.
+                      Unified base rent, Titas Gas, WASA, DESCO, and service
+                      charges in BDT (৳).
                     </p>
                   </div>
                   <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -393,20 +432,21 @@ export default function Home() {
               <figure className="group overflow-hidden rounded-2xl border border-border bg-card">
                 <div className="relative aspect-[16/10] w-full overflow-hidden bg-muted">
                   <Image
-                    src={SHOWCASE_IMAGE_TWO}
-                    alt="Bright modern apartment interior"
+                    src={LIFESTYLE_SHOWCASE_IMAGE}
+                    alt="Happy couple relaxing in a bright modern apartment living room"
                     fill
                     sizes="(max-width: 768px) 100vw, 50vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    className="object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                 </div>
                 <figcaption className="flex items-center justify-between gap-4 p-5">
                   <div>
                     <p className="text-sm font-semibold">
-                      Better experience for residents
+                      Peace of mind for residents
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      Clear monthly statements and fast maintenance resolution.
+                      Digital receipts, clear due dates, and responsive
+                      maintenance updates.
                     </p>
                   </div>
                   <Receipt className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -415,55 +455,11 @@ export default function Home() {
             </div>
           </div>
         </section>
-
-        {/* Role Overview */}
-        <section id="roles" className="scroll-mt-16 py-16 sm:py-24">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Role-Based Access
-              </p>
-              <h2 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-                Tailored dashboards for every role
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-                Protected by row-level security so owners, caretakers, and
-                tenants only see the tools and records assigned to them.
-              </p>
-            </div>
-
-            <div className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-              {ROLES.map(({ name, tagline, icon: Icon, points }) => (
-                <div
-                  key={name}
-                  className="flex flex-col rounded-xl border border-border bg-card p-6 transition-shadow hover:shadow-md"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground">
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <h3 className="text-base font-semibold">{name}</h3>
-                  </div>
-                  <p className="mt-3 text-sm text-muted-foreground">{tagline}</p>
-
-                  <ul className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
-                    {points.map((point) => (
-                      <li key={point} className="flex items-start gap-2.5">
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-foreground/70" />
-                        <span className="text-foreground/90">{point}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
       </main>
 
       {/* Minimal Footer */}
       <footer className="border-t border-border bg-muted/20">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-4 py-10 sm:flex-row sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-5 px-4 py-10 sm:flex-row sm:px-6 lg:px-8">
           <div className="flex flex-col items-center gap-2 sm:items-start">
             <Link
               href="/"
@@ -472,7 +468,7 @@ export default function Home() {
               <BrandLogo height={24} />
             </Link>
             <p className="text-xs text-muted-foreground">
-              Built with Next.js &amp; Supabase &bull; Dhaka, Bangladesh
+              Built for modern apartment living in Dhaka, Bangladesh
             </p>
           </div>
 
