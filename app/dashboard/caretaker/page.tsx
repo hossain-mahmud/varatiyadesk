@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/server";
+import { getCaretakerAssignedPropertyIds } from "@/lib/auth/caretaker-scope";
 import { createClient } from "@/lib/supabase/server";
 import { formatBDT } from "@/lib/types/property";
 import { getCurrentBillingMonth } from "@/lib/billing/data";
@@ -26,12 +27,21 @@ async function CaretakerDashboardContent() {
   const supabase = await createClient();
   const currentMonth = getCurrentBillingMonth();
 
-  const { data: properties } = await supabase
-    .from("properties")
-    .select("id")
-    .eq("caretaker_id", profile.id);
+  const propIds = await getCaretakerAssignedPropertyIds(supabase, profile.id);
+  let assignedProperties: { id: string; title: string; address: string }[] = [];
+  if (propIds.length > 0) {
+    const { data: propRows } = await supabase
+      .from("properties")
+      .select("id, title, address")
+      .in("id", propIds)
+      .order("title", { ascending: true });
+    assignedProperties = (propRows ?? []).map((p) => ({
+      id: p.id as string,
+      title: p.title as string,
+      address: p.address as string,
+    }));
+  }
 
-  const propIds = (properties ?? []).map((p) => p.id);
   let activeTenantsCount = 0;
   let pendingCollection = 0;
   let unresolvedRequestsCount = 0;
@@ -198,6 +208,38 @@ async function CaretakerDashboardContent() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Your Assigned Properties</CardTitle>
+          <CardDescription>
+            Your access to billing, invoices, and maintenance requests is scoped
+            exclusively to these properties.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {assignedProperties.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              No properties are currently assigned to your account. Contact your
+              building owner to get assigned.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {assignedProperties.map((prop) => (
+                <div
+                  key={prop.id}
+                  className="rounded-lg border border-border bg-muted/20 p-3"
+                >
+                  <p className="font-medium text-sm">{prop.title}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {prop.address}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

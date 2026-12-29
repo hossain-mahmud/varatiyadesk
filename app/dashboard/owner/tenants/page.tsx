@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { requireRole } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
+import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { TenantsManager } from "@/components/owner/tenants-manager";
 import {
   isLeaseStatus,
@@ -113,20 +114,56 @@ async function TenantsContent() {
 
   const profileMap = new Map<
     string,
-    { name: string | null; phone: string | null }
+    { name: string | null; phone: string | null; email: string | null }
   >();
 
   if (userIds.length > 0) {
-    const { data: profileRows } = await supabase
+    const admin = getSupabaseAdmin();
+    const profileClient = admin ?? supabase;
+
+    const { data: profileRows, error: profErr } = await profileClient
       .from("profiles")
-      .select("id, name, phone")
+      .select("id, name, phone, email")
       .in("id", userIds);
 
-    for (const row of profileRows ?? []) {
-      profileMap.set(row.id, {
-        name: row.name ?? null,
-        phone: row.phone ?? null,
-      });
+    if (profErr) {
+      const { data: legacyRows } = await profileClient
+        .from("profiles")
+        .select("id, name, phone")
+        .in("id", userIds);
+
+      for (const row of legacyRows ?? []) {
+        profileMap.set(row.id, {
+          name: row.name ?? null,
+          phone: row.phone ?? null,
+          email: null,
+        });
+      }
+    } else {
+      for (const row of profileRows ?? []) {
+        profileMap.set(row.id, {
+          name: row.name ?? null,
+          phone: row.phone ?? null,
+          email: (row.email as string | null) ?? null,
+        });
+      }
+    }
+
+    if (admin) {
+      await Promise.all(
+        userIds.map(async (uid) => {
+          const existing = profileMap.get(uid);
+          if (existing?.email) return;
+          const { data } = await admin.auth.admin.getUserById(uid);
+          if (data?.user?.email) {
+            profileMap.set(uid, {
+              name: existing?.name ?? null,
+              phone: existing?.phone ?? null,
+              email: data.user.email,
+            });
+          }
+        }),
+      );
     }
   }
 
@@ -146,6 +183,7 @@ async function TenantsContent() {
       lease_status: leaseStatus,
       tenant_name: linkedProfile?.name ?? null,
       tenant_phone: linkedProfile?.phone ?? null,
+      tenant_email: linkedProfile?.email ?? null,
       unit_name: unit?.unit_name ?? "Unknown Unit",
       base_rent: Number(unit?.base_rent ?? 0),
       unit_status: unit?.status ?? "vacant",

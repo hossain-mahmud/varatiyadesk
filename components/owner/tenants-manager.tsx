@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   Ban,
   CheckCircle2,
+  Pencil,
   Plus,
   Trash2,
   Users,
@@ -35,6 +36,7 @@ import {
   assignTenantAction,
   deleteTenantAction,
   updateLeaseStatusAction,
+  updateTenantAction,
 } from "@/app/dashboard/owner/tenants/actions";
 
 interface TenantsManagerProps {
@@ -69,6 +71,7 @@ export function TenantsManager({
 }: TenantsManagerProps) {
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingTenant, setEditingTenant] = useState<TenantRecord | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -86,11 +89,29 @@ export function TenantsManager({
   const [moveInDate, setMoveInDate] = useState(
     () => new Date().toISOString().split("T")[0],
   );
+  const [editLeaseStatus, setEditLeaseStatus] = useState<LeaseStatus>("active");
 
   const filteredVacantUnits = useMemo(
     () => vacantUnits.filter((u) => u.property_id === selectedPropertyId),
     [vacantUnits, selectedPropertyId],
   );
+
+  const editUnitOptions = useMemo(() => {
+    const list = [...vacantUnits.filter((u) => u.property_id === selectedPropertyId)];
+    if (
+      editingTenant &&
+      editingTenant.property_id === selectedPropertyId &&
+      !list.some((u) => u.id === editingTenant.unit_id)
+    ) {
+      list.unshift({
+        id: editingTenant.unit_id,
+        property_id: editingTenant.property_id,
+        unit_name: editingTenant.unit_name,
+        base_rent: editingTenant.base_rent,
+      });
+    }
+    return list;
+  }, [vacantUnits, selectedPropertyId, editingTenant]);
 
   const activeCount = tenants.filter((t) => t.lease_status === "active").length;
   const pendingCount = tenants.filter(
@@ -101,6 +122,7 @@ export function TenantsManager({
   ).length;
 
   const openAssignModal = () => {
+    setEditingTenant(null);
     const initialPropId =
       properties.find((p) =>
         vacantUnits.some((u) => u.property_id === p.id),
@@ -118,17 +140,41 @@ export function TenantsManager({
     setTenantEmail("");
     setInitialPassword("");
     setMoveInDate(new Date().toISOString().split("T")[0]);
+    setEditLeaseStatus("active");
+    setFormError(null);
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (tenant: TenantRecord) => {
+    setEditingTenant(tenant);
+    setSelectedPropertyId(tenant.property_id);
+    setSelectedUnitId(tenant.unit_id);
+    setTenantName(tenant.tenant_name ?? "");
+    setTenantPhone(tenant.tenant_phone ?? "");
+    setTenantEmail(tenant.tenant_email ?? "");
+    setInitialPassword("");
+    setMoveInDate(
+      tenant.move_in_date
+        ? tenant.move_in_date.slice(0, 10)
+        : new Date().toISOString().split("T")[0],
+    );
+    setEditLeaseStatus(tenant.lease_status);
     setFormError(null);
     setIsModalOpen(true);
   };
 
   const closeModal = () => {
     setIsModalOpen(false);
+    setEditingTenant(null);
     setFormError(null);
   };
 
   const handlePropertyChange = (propertyId: string) => {
     setSelectedPropertyId(propertyId);
+    if (editingTenant && editingTenant.property_id === propertyId) {
+      setSelectedUnitId(editingTenant.unit_id);
+      return;
+    }
     const firstVacant = vacantUnits.find((u) => u.property_id === propertyId);
     setSelectedUnitId(firstVacant?.id ?? "");
   };
@@ -139,17 +185,33 @@ export function TenantsManager({
     setFormError(null);
 
     try {
-      const result = await assignTenantAction({
-        unit_id: selectedUnitId,
-        name: tenantName,
-        phone: tenantPhone,
-        tenant_email: tenantEmail,
-        password: initialPassword,
-        move_in_date: moveInDate,
-      });
+      const result = editingTenant
+        ? await updateTenantAction({
+            tenant_id: editingTenant.id,
+            name: tenantName,
+            phone: tenantPhone,
+            email: tenantEmail,
+            new_password: initialPassword || undefined,
+            unit_id: selectedUnitId,
+            move_in_date: moveInDate,
+            lease_status: editLeaseStatus,
+          })
+        : await assignTenantAction({
+            unit_id: selectedUnitId,
+            name: tenantName,
+            phone: tenantPhone,
+            tenant_email: tenantEmail,
+            password: initialPassword,
+            move_in_date: moveInDate,
+          });
 
       if (!result.success) {
-        setFormError(result.error ?? "Failed to assign tenant.");
+        setFormError(
+          result.error ??
+            (editingTenant
+              ? "Failed to update tenant."
+              : "Failed to assign tenant."),
+        );
         return;
       }
 
@@ -325,8 +387,15 @@ export function TenantsManager({
                     key={tenant.id}
                     className="transition-colors hover:bg-muted/30"
                   >
-                    <td className="px-4 py-3 font-medium">
-                      {tenant.tenant_name || "Unlinked Tenant"}
+                    <td className="px-4 py-3">
+                      <span className="block font-medium">
+                        {tenant.tenant_name || "Unlinked Tenant"}
+                      </span>
+                      {tenant.tenant_email && (
+                        <span className="block text-xs text-muted-foreground">
+                          {tenant.tenant_email}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground whitespace-nowrap">
                       {tenant.tenant_phone || "—"}
@@ -356,6 +425,17 @@ export function TenantsManager({
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={busyId === tenant.id}
+                          onClick={() => openEditModal(tenant)}
+                          aria-label={`Edit tenant ${tenant.tenant_name || tenant.id}`}
+                        >
+                          <Pencil className="mr-1 h-3.5 w-3.5" />
+                          Edit
+                        </Button>
                         {tenant.lease_status === "pending" && (
                           <Button
                             type="button"
@@ -417,12 +497,12 @@ export function TenantsManager({
             <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-4">
               <div>
                 <CardTitle id="assign-tenant-modal-title">
-                  Assign Tenant
+                  {editingTenant ? "Edit Tenant & Credentials" : "Assign Tenant"}
                 </CardTitle>
                 <CardDescription className="mt-1">
-                  Create a new tenant login account (or reuse an existing tenant
-                  account) and assign them to a vacant unit with an active
-                  lease.
+                  {editingTenant
+                    ? "Update contact info, login email, optional new password, unit assignment, and lease details."
+                    : "Create a new tenant login account (or reuse an existing tenant account) and assign them to a vacant unit with an active lease."}
                 </CardDescription>
               </div>
               <Button
@@ -463,23 +543,37 @@ export function TenantsManager({
                     </div>
 
                     <div className="grid gap-2">
-                      <Label htmlFor="assign-unit">Vacant Unit</Label>
+                      <Label htmlFor="assign-unit">
+                        {editingTenant ? "Assigned Unit" : "Vacant Unit"}
+                      </Label>
                       <select
                         id="assign-unit"
                         required
-                        disabled={filteredVacantUnits.length === 0}
+                        disabled={
+                          (editingTenant ? editUnitOptions : filteredVacantUnits)
+                            .length === 0
+                        }
                         value={selectedUnitId}
                         onChange={(e) => setSelectedUnitId(e.target.value)}
                         className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-base text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50 md:text-sm"
                       >
-                        {filteredVacantUnits.length === 0 ? (
+                        {(editingTenant
+                          ? editUnitOptions
+                          : filteredVacantUnits
+                        ).length === 0 ? (
                           <option value="">
                             No vacant units in this property
                           </option>
                         ) : (
-                          filteredVacantUnits.map((unit) => (
+                          (editingTenant
+                            ? editUnitOptions
+                            : filteredVacantUnits
+                          ).map((unit) => (
                             <option key={unit.id} value={unit.id}>
                               {unit.unit_name} ({formatBDT(unit.base_rent)})
+                              {editingTenant && unit.id === editingTenant.unit_id
+                                ? " — current"
+                                : ""}
                             </option>
                           ))
                         )}
@@ -522,23 +616,31 @@ export function TenantsManager({
                         value={tenantEmail}
                         onChange={(e) => setTenantEmail(e.target.value)}
                       />
-                      <p className="text-xs text-muted-foreground">
-                        If this email already belongs to a tenant account, it
-                        will be reused automatically.
-                      </p>
+                      {!editingTenant && (
+                        <p className="text-xs text-muted-foreground">
+                          If this email already belongs to a tenant account, it
+                          will be reused automatically.
+                        </p>
+                      )}
                     </div>
 
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div className="grid gap-2">
                         <Label htmlFor="tenant-password">
-                          Initial Password
+                          {editingTenant
+                            ? "New Password (optional)"
+                            : "Initial Password"}
                         </Label>
                         <Input
                           id="tenant-password"
                           type="password"
-                          placeholder="Min. 6 characters"
+                          placeholder={
+                            editingTenant
+                              ? "Leave blank to keep current"
+                              : "Min. 6 characters"
+                          }
                           minLength={6}
-                          required
+                          required={!editingTenant}
                           value={initialPassword}
                           onChange={(e) => setInitialPassword(e.target.value)}
                         />
@@ -555,6 +657,24 @@ export function TenantsManager({
                         />
                       </div>
                     </div>
+
+                    {editingTenant && (
+                      <div className="grid gap-2">
+                        <Label htmlFor="lease-status">Lease Status</Label>
+                        <select
+                          id="lease-status"
+                          value={editLeaseStatus}
+                          onChange={(e) =>
+                            setEditLeaseStatus(e.target.value as LeaseStatus)
+                          }
+                          className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-base text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:text-sm"
+                        >
+                          <option value="active">Active</option>
+                          <option value="pending">Pending</option>
+                          <option value="terminated">Terminated</option>
+                        </select>
+                      </div>
+                    )}
                   </>
                 )}
 
@@ -579,10 +699,17 @@ export function TenantsManager({
                   disabled={
                     isSubmitting ||
                     properties.length === 0 ||
-                    filteredVacantUnits.length === 0
+                    (editingTenant ? editUnitOptions : filteredVacantUnits)
+                      .length === 0
                   }
                 >
-                  {isSubmitting ? "Assigning..." : "Assign Tenant"}
+                  {isSubmitting
+                    ? editingTenant
+                      ? "Saving..."
+                      : "Assigning..."
+                    : editingTenant
+                      ? "Save Changes"
+                      : "Assign Tenant"}
                 </Button>
               </CardFooter>
             </form>

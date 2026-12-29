@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getAuthorizedProperties } from "@/lib/auth/caretaker-scope";
 import type { PropertyOption } from "@/lib/types/tenant";
 import {
   isRentPaymentStatus,
@@ -65,18 +66,14 @@ export async function loadBillingData(
   const supabase = await createClient();
   const defaultMonth = getCurrentBillingMonth();
 
-  const filterCol = role === "owner" ? "owner_id" : "caretaker_id";
-  const { data: propertyRows, error: propError } = await supabase
-    .from("properties")
-    .select("id, title")
-    .eq(filterCol, userId)
-    .order("title", { ascending: true });
+  const { properties: propertyRows, error: propError } =
+    await getAuthorizedProperties(supabase, role, userId);
 
   if (propError) {
-    return { data: null, error: propError.message };
+    return { data: null, error: propError };
   }
 
-  const properties: PropertyOption[] = (propertyRows ?? []).map((p) => ({
+  const properties: PropertyOption[] = propertyRows.map((p) => ({
     id: p.id,
     title: p.title,
   }));

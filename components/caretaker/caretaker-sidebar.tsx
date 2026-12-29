@@ -10,6 +10,7 @@ import {
   Menu,
   MessageSquare,
   Receipt,
+  Settings,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -34,6 +35,11 @@ const NAV_ITEMS = [
     label: "Notices",
     href: "/dashboard/caretaker/notices",
     icon: Megaphone,
+  },
+  {
+    label: "Settings",
+    href: "/dashboard/caretaker/settings",
+    icon: Settings,
   },
 ];
 

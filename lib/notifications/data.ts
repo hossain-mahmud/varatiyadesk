@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getAuthorizedProperties } from "@/lib/auth/caretaker-scope";
 import type { PropertyOption } from "@/lib/types/tenant";
 import type { SentNoticeItem } from "@/lib/types/notification";
 
@@ -11,19 +12,15 @@ export async function loadNoticesPageData(
   error: string | null;
 }> {
   const supabase = await createClient();
-  const filterCol = role === "owner" ? "owner_id" : "caretaker_id";
 
-  const { data: propRows, error: propError } = await supabase
-    .from("properties")
-    .select("id, title")
-    .eq(filterCol, userId)
-    .order("title", { ascending: true });
+  const { properties: propRows, error: propError } =
+    await getAuthorizedProperties(supabase, role, userId);
 
   if (propError) {
-    return { properties: [], sentNotices: [], error: propError.message };
+    return { properties: [], sentNotices: [], error: propError };
   }
 
-  const properties: PropertyOption[] = (propRows ?? []).map((p) => ({
+  const properties: PropertyOption[] = propRows.map((p) => ({
     id: p.id,
     title: p.title,
   }));

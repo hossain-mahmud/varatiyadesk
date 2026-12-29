@@ -59,6 +59,39 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Enforce account status checks on protected dashboard routes
+  if (user && request.nextUrl.pathname.startsWith("/dashboard")) {
+    const userId = typeof user.sub === "string" ? user.sub : null;
+    if (userId) {
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("status")
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (
+        !profileError &&
+        profile &&
+        typeof profile.status === "string" &&
+        profile.status !== "active"
+      ) {
+        const reason =
+          profile.status === "on_hold" || profile.status === "suspended"
+            ? "on_hold"
+            : "removed";
+        await supabase.auth.signOut();
+        const url = request.nextUrl.clone();
+        url.pathname = "/auth/login";
+        url.searchParams.set("reason", reason);
+        const redirectResponse = NextResponse.redirect(url);
+        supabaseResponse.cookies.getAll().forEach((cookie) => {
+          redirectResponse.cookies.set(cookie);
+        });
+        return redirectResponse;
+      }
+    }
+  }
+
   // IMPORTANT: You *must* return the supabaseResponse object as it is.
   // If you're creating a new response object with NextResponse.next() make sure to:
   // 1. Pass the request in it, like so:

@@ -1,8 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/server";
+import { requireActiveSession } from "@/lib/auth/server";
+import { getSupabaseAdmin, MISSING_SERVICE_ROLE_ERROR } from "@/lib/supabase/admin";
 import { isLeaseStatus, type LeaseStatus } from "@/lib/types/tenant";
 
 export interface TenantActionResult {
@@ -11,48 +11,13 @@ export interface TenantActionResult {
   message?: string;
 }
 
-function getSupabaseAdmin() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!url || !serviceRoleKey) {
-    return null;
-  }
-
-  return createAdminClient(url, serviceRoleKey, {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
-  });
-}
-
 async function getAuthenticatedOwner() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return { supabase, user: null, error: "You must be logged in." };
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profileError || !profile || profile.role !== "owner") {
-    return {
-      supabase,
-      user: null,
-      error: "Only owners can manage tenants.",
-    };
-  }
-
-  return { supabase, user, error: null };
+  const session = await requireActiveSession(["owner"]);
+  return {
+    supabase: session.supabase,
+    user: session.userId ? { id: session.userId } : null,
+    error: session.error,
+  };
 }
 
 export async function assignTenantAction(input: {
@@ -117,8 +82,7 @@ export async function assignTenantAction(input: {
   if (!supabaseAdmin) {
     return {
       success: false,
-      error:
-        "Server is missing SUPABASE_SERVICE_ROLE_KEY. Please add it to your environment variables (.env.local) and restart the server.",
+      error: MISSING_SERVICE_ROLE_ERROR,
     };
   }
 
@@ -369,4 +333,202 @@ export async function deleteTenantAction(
   revalidatePath("/dashboard/owner/tenants");
   revalidatePath("/dashboard/owner/properties");
   return { success: true };
+}
+
+export async function updateTenantAction(input: {
+  tenant_id: string;
+  name: string;
+  phone: string;
+  email: string;
+  new_password?: string;
+  unit_id: string;
+  move_in_date: string;
+  lease_status: LeaseStatus;
+}): Promise<TenantActionResult> {
+  const { supabase, user, error: authError } = await getAuthenticatedOwner();
+  if (authError || !user) {
+    return { success: false, error: authError ?? "Unauthorized" };
+  }
+
+  const name = input.name.trim();
+  const phone = input.phone.trim();
+  const email = input.email.trim().toLowerCase();
+  const newPassword = input.new_password ?? "";
+
+  if (!input.tenant_id) {
+    return { success: false, error: "Tenant ID is required." };
+  }
+  if (!name) {
+    return { success: false, error: "Tenant full name is required." };
+  }
+  if (!phone) {
+    return { success: false, error: "Tenant phone number is required." };
+  }
+  if (!email || !email.includes("@")) {
+    return { success: false, error: "A valid tenant email is required." };
+  }
+  if (newPassword && newPassword.length < 6) {
+    return {
+      success: false,
+      error: "New password must be at least 6 characters long.",
+    };
+  }
+  if (!input.unit_id) {
+    return { success: false, error: "Please select an assigned unit." };
+  }
+  if (!input.move_in_date) {
+    return { success: false, error: "Move-in date is required." };
+  }
+  if (!isLeaseStatus(input.lease_status)) {
+    return { success: false, error: "Invalid lease status." };
+  }
+
+  // Verify ownership of the current tenant record via unit -> property
+  const { data: tenant, error: fetchError } = await supabase
+    .from("tenants")
+    .select(
+      "id, user_id, unit_id, lease_status, units!inner(property_id, properties!inner(owner_id))",
+    )
+    .eq("id", input.tenant_id)
+    .eq("units.properties.owner_id", user.id)
+    .maybeSingle();
+
+  if (fetchError || !tenant) {
+    return {
+      success: false,
+      error:
+        fetchError?.message ||
+        "Tenant record not found or you do not have access to it.",
+    };
+  }
+
+  const oldUnitId = tenant.unit_id as string;
+  const unitChanged = input.unit_id !== oldUnitId;
+  let newPropertyId: string | null = null;
+
+  if (unitChanged) {
+    const { data: targetUnit, error: targetUnitError } = await supabase
+      .from("units")
+      .select("id, property_id, status, properties!inner(owner_id)")
+      .eq("id", input.unit_id)
+      .eq("properties.owner_id", user.id)
+      .maybeSingle();
+
+    if (targetUnitError || !targetUnit) {
+      return {
+        success: false,
+        error: "Target unit was not found or does not belong to you.",
+      };
+    }
+
+    if (targetUnit.status !== "vacant") {
+      return {
+        success: false,
+        error: "The selected target unit is not vacant.",
+      };
+    }
+
+    newPropertyId = targetUnit.property_id as string;
+  }
+
+  const supabaseAdmin = getSupabaseAdmin();
+  if (!supabaseAdmin) {
+    return { success: false, error: MISSING_SERVICE_ROLE_ERROR };
+  }
+
+  // Update Auth credentials & profile if tenant has a linked user_id
+  if (tenant.user_id) {
+    const authPayload: {
+      email?: string;
+      email_confirm?: boolean;
+      password?: string;
+      user_metadata: { name: string; phone: string; role: string };
+    } = {
+      email,
+      email_confirm: true,
+      user_metadata: { name, phone, role: "tenant" },
+    };
+    if (newPassword) {
+      authPayload.password = newPassword;
+    }
+
+    const { error: authUpdateError } =
+      await supabaseAdmin.auth.admin.updateUserById(
+        tenant.user_id as string,
+        authPayload,
+      );
+
+    if (authUpdateError) {
+      return {
+        success: false,
+        error: `Could not update tenant login credentials: ${authUpdateError.message}`,
+      };
+    }
+
+    const { error: profileUpdateError } = await supabaseAdmin
+      .from("profiles")
+      .update({ name, phone, email })
+      .eq("id", tenant.user_id);
+
+    if (profileUpdateError) {
+      await supabaseAdmin
+        .from("profiles")
+        .update({ name, phone })
+        .eq("id", tenant.user_id);
+    }
+  }
+
+  // Update tenant lease record
+  const { error: tenantUpdateError } = await supabase
+    .from("tenants")
+    .update({
+      unit_id: input.unit_id,
+      move_in_date: input.move_in_date,
+      lease_status: input.lease_status,
+    })
+    .eq("id", input.tenant_id);
+
+  if (tenantUpdateError) {
+    return { success: false, error: tenantUpdateError.message };
+  }
+
+  // Sync unit occupancy statuses
+  if (unitChanged) {
+    await supabase
+      .from("units")
+      .update({ status: "vacant" })
+      .eq("id", oldUnitId);
+
+    await supabase
+      .from("units")
+      .update({
+        status: input.lease_status === "terminated" ? "vacant" : "occupied",
+      })
+      .eq("id", input.unit_id);
+  } else if (input.lease_status === "terminated") {
+    await supabase
+      .from("units")
+      .update({ status: "vacant" })
+      .eq("id", oldUnitId);
+  } else if (input.lease_status === "active") {
+    await supabase
+      .from("units")
+      .update({ status: "occupied" })
+      .eq("id", oldUnitId);
+  }
+
+  revalidatePath("/dashboard/owner/tenants");
+  revalidatePath("/dashboard/owner/properties");
+  if (newPropertyId) {
+    revalidatePath(`/dashboard/owner/properties/${newPropertyId}`);
+  }
+  revalidatePath("/dashboard/tenant");
+  revalidatePath("/dashboard/owner/billing");
+
+  return {
+    success: true,
+    message: newPassword
+      ? "Tenant details, lease info, and password updated."
+      : "Tenant details and lease info updated.",
+  };
 }

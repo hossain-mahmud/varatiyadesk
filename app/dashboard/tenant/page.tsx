@@ -281,7 +281,7 @@ async function TenantDashboardContent() {
       )}
 
       {/* Change Password */}
-      <ChangePasswordCard />
+      <ChangePasswordCard userEmail={profile.email} />
     </div>
   );
 }

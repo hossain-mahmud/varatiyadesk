@@ -8,6 +8,7 @@ export interface TenantRecord {
   lease_status: LeaseStatus;
   tenant_name: string | null;
   tenant_phone: string | null;
+  tenant_email: string | null;
   unit_name: string;
   base_rent: number;
   unit_status: string;

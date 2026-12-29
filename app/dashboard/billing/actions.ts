@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireActiveSession } from "@/lib/auth/server";
+import { getAuthorizedPropertyIds } from "@/lib/auth/caretaker-scope";
 import { createClient } from "@/lib/supabase/server";
 import { normalizeDefaultUtilities } from "@/lib/types/property";
 import { insertNotifications } from "@/lib/notifications/server";
@@ -31,44 +33,24 @@ type BillingActor =
     };
 
 async function getBillingActor(): Promise<BillingActor> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      supabase,
-      userId: null,
-      role: null,
-      error: "You must be logged in.",
-    };
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
+  const session = await requireActiveSession(["owner", "caretaker"]);
   if (
-    profileError ||
-    !profile ||
-    (profile.role !== "owner" && profile.role !== "caretaker")
+    session.error ||
+    !session.userId ||
+    (session.role !== "owner" && session.role !== "caretaker")
   ) {
     return {
-      supabase,
+      supabase: session.supabase,
       userId: null,
       role: null,
-      error: "Only owners and caretakers can manage billing.",
+      error: session.error ?? "Only owners and caretakers can manage billing.",
     };
   }
 
   return {
-    supabase,
-    userId: user.id,
-    role: profile.role,
+    supabase: session.supabase,
+    userId: session.userId,
+    role: session.role,
     error: null,
   };
 }
@@ -101,17 +83,7 @@ export async function generateMonthlyInvoicesAction(
     };
   }
 
-  const filterCol = role === "owner" ? "owner_id" : "caretaker_id";
-  const { data: properties, error: propError } = await supabase
-    .from("properties")
-    .select("id")
-    .eq(filterCol, userId);
-
-  if (propError) {
-    return { success: false, error: propError.message };
-  }
-
-  const propertyIds = (properties ?? []).map((p) => p.id);
+  const propertyIds = await getAuthorizedPropertyIds(supabase, role, userId);
   if (propertyIds.length === 0) {
     return {
       success: true,
@@ -314,18 +286,25 @@ export async function receiveInvoicePaymentAction(input: {
     };
   }
 
-  const filterCol =
-    role === "owner"
-      ? "tenants.units.properties.owner_id"
-      : "tenants.units.properties.caretaker_id";
+  const authorizedPropertyIds = await getAuthorizedPropertyIds(
+    supabase,
+    role,
+    userId,
+  );
+  if (authorizedPropertyIds.length === 0) {
+    return {
+      success: false,
+      error: "Invoice not found or you do not have access to it.",
+    };
+  }
 
   const { data: payment, error: fetchError } = await supabase
     .from("rent_payments")
     .select(
-      "id, tenant_id, amount_due, tenants!inner(id, user_id, unit_id, units!inner(property_id, properties!inner(owner_id, caretaker_id)))",
+      "id, tenant_id, amount_due, tenants!inner(id, user_id, unit_id, units!inner(property_id))",
     )
     .eq("id", input.payment_id)
-    .eq(filterCol, userId)
+    .in("tenants.units.property_id", authorizedPropertyIds)
     .maybeSingle();
 
   if (fetchError || !payment) {
@@ -454,13 +433,23 @@ export async function upsertUtilityBillAction(input: {
     return { success: false, error: "Invalid bill status." };
   }
 
-  const filterCol =
-    role === "owner" ? "properties.owner_id" : "properties.caretaker_id";
+  const authorizedPropertyIds = await getAuthorizedPropertyIds(
+    supabase,
+    role,
+    userId,
+  );
+  if (authorizedPropertyIds.length === 0) {
+    return {
+      success: false,
+      error: "Unit not found or you do not have access to it.",
+    };
+  }
+
   const { data: unit, error: unitError } = await supabase
     .from("units")
-    .select("id, properties!inner(owner_id, caretaker_id)")
+    .select("id, property_id")
     .eq("id", input.unit_id)
-    .eq(filterCol, userId)
+    .in("property_id", authorizedPropertyIds)
     .maybeSingle();
 
   if (unitError || !unit) {
@@ -519,16 +508,23 @@ export async function deleteBillingUtilityAction(
   }
   const { supabase, userId, role } = actor;
 
-  const filterCol =
-    role === "owner"
-      ? "units.properties.owner_id"
-      : "units.properties.caretaker_id";
+  const authorizedPropertyIds = await getAuthorizedPropertyIds(
+    supabase,
+    role,
+    userId,
+  );
+  if (authorizedPropertyIds.length === 0) {
+    return {
+      success: false,
+      error: "Utility bill not found or you do not have access to it.",
+    };
+  }
 
   const { data: bill, error: fetchError } = await supabase
     .from("utility_bills")
-    .select("id, units!inner(properties!inner(owner_id, caretaker_id))")
+    .select("id, units!inner(property_id)")
     .eq("id", billId)
-    .eq(filterCol, userId)
+    .in("units.property_id", authorizedPropertyIds)
     .maybeSingle();
 
   if (fetchError || !bill) {

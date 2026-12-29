@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { requireActiveSession } from "@/lib/auth/server";
+import { getAuthorizedProperties } from "@/lib/auth/caretaker-scope";
 import type { InsertNotificationInput } from "@/lib/notifications/server";
 
 export interface NoticeActionResult {
@@ -15,16 +16,6 @@ export async function sendNoticeAction(input: {
   title: string;
   message: string;
 }): Promise<NoticeActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return { success: false, error: "You must be logged in." };
-  }
-
   const title = input.title.trim();
   const message = input.message.trim();
   if (!title) {
@@ -34,38 +25,31 @@ export async function sendNoticeAction(input: {
     return { success: false, error: "Notice message is required." };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
+  const session = await requireActiveSession(["owner", "caretaker"]);
   if (
-    !profile ||
-    (profile.role !== "owner" && profile.role !== "caretaker")
+    session.error ||
+    !session.userId ||
+    (session.role !== "owner" && session.role !== "caretaker")
   ) {
     return {
       success: false,
-      error: "Only owners and caretakers can send notices.",
+      error: session.error ?? "Only owners and caretakers can send notices.",
     };
   }
+  const { supabase, userId, role } = session;
+  const user = { id: userId };
+  const isOwner = role === "owner";
 
-  const isOwner = profile.role === "owner";
-  const filterCol = isOwner ? "owner_id" : "caretaker_id";
-
-  let propQuery = supabase
-    .from("properties")
-    .select("id, owner_id, title")
-    .eq(filterCol, user.id);
-
-  if (input.property_id && input.property_id !== "all") {
-    propQuery = propQuery.eq("id", input.property_id);
-  }
-
-  const { data: properties, error: propError } = await propQuery;
+  const { properties: authorizedProps, error: propError } =
+    await getAuthorizedProperties(supabase, role, userId);
   if (propError) {
-    return { success: false, error: propError.message };
+    return { success: false, error: propError };
   }
+
+  const properties =
+    input.property_id && input.property_id !== "all"
+      ? authorizedProps.filter((p) => p.id === input.property_id)
+      : authorizedProps;
 
   if (!properties || properties.length === 0) {
     return {

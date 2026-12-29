@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -13,12 +13,17 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
-import { getDashboardPath, isUserRole } from "@/lib/auth/roles";
+import {
+  getAccountBlockedMessage,
+  getDashboardPath,
+  isUserRole,
+  normalizeAccountStatus,
+} from "@/lib/auth/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-export function LoginForm({
+function LoginFormInner({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
@@ -28,6 +33,16 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const reason = searchParams.get("reason");
+    if (reason === "on_hold" || reason === "suspended") {
+      setError(getAccountBlockedMessage("on_hold"));
+    } else if (reason === "removed" || reason === "revoked") {
+      setError(getAccountBlockedMessage("removed"));
+    }
+  }, [searchParams]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -41,28 +56,63 @@ export function LoginForm({
           email,
           password,
         });
-      if (authError) throw authError;
+      if (authError) {
+        if (authError.message.toLowerCase().includes("banned")) {
+          throw new Error(
+            "Your account is currently suspended or access has been revoked. Please contact your building owner or administrator.",
+          );
+        }
+        throw authError;
+      }
 
       const userId = authData.user?.id;
       if (!userId) {
         throw new Error("Could not retrieve user session. Please try again.");
       }
 
-      const { data: profile, error: profileError } = await supabase
+      let profile: { role: string; status?: string | null } | null = null;
+      const { data: profileWithStatus, error: profileError } = await supabase
         .from("profiles")
-        .select("role")
+        .select("role, status")
         .eq("id", userId)
         .single();
 
-      if (profileError || !profile) {
-        throw new Error(
-          profileError?.message ||
-            "Could not load your user profile. Please contact your administrator.",
-        );
+      if (profileError) {
+        if (
+          profileError.code === "42703" ||
+          profileError.message?.toLowerCase().includes("status")
+        ) {
+          const { data: legacyProfile, error: legacyError } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", userId)
+            .single();
+          if (legacyError || !legacyProfile) {
+            throw new Error(
+              legacyError?.message ||
+                "Could not load your user profile. Please contact your administrator.",
+            );
+          }
+          profile = { role: legacyProfile.role as string, status: "active" };
+        } else {
+          throw new Error(
+            profileError.message ||
+              "Could not load your user profile. Please contact your administrator.",
+          );
+        }
+      } else {
+        profile = profileWithStatus as { role: string; status?: string | null };
       }
 
-      if (!isUserRole(profile.role)) {
+      if (!profile || !isUserRole(profile.role)) {
+        await supabase.auth.signOut();
         throw new Error("Your account role is not configured properly.");
+      }
+
+      const accountStatus = normalizeAccountStatus(profile.status);
+      if (accountStatus !== "active") {
+        await supabase.auth.signOut();
+        throw new Error(getAccountBlockedMessage(accountStatus));
       }
 
       router.push(getDashboardPath(profile.role));
@@ -177,5 +227,21 @@ export function LoginForm({
         </div>
       </div>
     </div>
+  );
+}
+
+export function LoginForm(props: React.ComponentPropsWithoutRef<"div">) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-6">
+          <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
+          <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+          <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+        </div>
+      }
+    >
+      <LoginFormInner {...props} />
+    </Suspense>
   );
 }

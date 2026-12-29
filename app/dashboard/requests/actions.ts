@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireActiveSession } from "@/lib/auth/server";
+import { getAuthorizedPropertyIds } from "@/lib/auth/caretaker-scope";
 import { createClient } from "@/lib/supabase/server";
 import { insertNotifications } from "@/lib/notifications/server";
 import {
@@ -135,48 +137,41 @@ export async function updateRequestStatusAction(input: {
   request_id: string;
   status: RequestStatus;
 }): Promise<RequestActionResult> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return { success: false, error: "You must be logged in." };
-  }
-
   if (!isRequestStatus(input.status)) {
     return { success: false, error: "Invalid status value." };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
+  const session = await requireActiveSession(["owner", "caretaker"]);
   if (
-    !profile ||
-    (profile.role !== "owner" && profile.role !== "caretaker")
+    session.error ||
+    !session.userId ||
+    (session.role !== "owner" && session.role !== "caretaker")
   ) {
     return {
       success: false,
-      error: "Only owners and caretakers can update request status.",
+      error:
+        session.error ?? "Only owners and caretakers can update request status.",
+    };
+  }
+  const { supabase, userId, role } = session;
+
+  const authorizedPropertyIds = await getAuthorizedPropertyIds(
+    supabase,
+    role,
+    userId,
+  );
+  if (authorizedPropertyIds.length === 0) {
+    return {
+      success: false,
+      error: "Request not found or you do not have access to update it.",
     };
   }
 
-  const filterCol =
-    profile.role === "owner"
-      ? "units.properties.owner_id"
-      : "units.properties.caretaker_id";
-
   const { data: reqRow, error: fetchError } = await supabase
     .from("requests")
-    .select(
-      "id, subject, tenant_id, units!inner(property_id, properties!inner(owner_id, caretaker_id))",
-    )
+    .select("id, subject, tenant_id, units!inner(property_id)")
     .eq("id", input.request_id)
-    .eq(filterCol, user.id)
+    .in("units.property_id", authorizedPropertyIds)
     .maybeSingle();
 
   if (fetchError || !reqRow) {
@@ -212,7 +207,7 @@ export async function updateRequestStatusAction(input: {
       await insertNotifications(supabase, [
         {
           user_id: tenantRow.user_id as string,
-          sender_id: user.id,
+          sender_id: userId,
           property_id: unitsObj?.property_id ?? null,
           type: "request",
           title: `Request ${input.status === "resolved" ? "Resolved" : "In Progress"}`,

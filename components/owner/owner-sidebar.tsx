@@ -11,6 +11,8 @@ import {
   Menu,
   MessageSquare,
   Receipt,
+  Settings,
+  UserCog,
   Users,
   X,
 } from "lucide-react";
@@ -35,6 +37,11 @@ const NAV_ITEMS: NavItem[] = [
     icon: Building2,
   },
   {
+    label: "Caretakers",
+    href: "/dashboard/owner/caretakers",
+    icon: UserCog,
+  },
+  {
     label: "Tenants",
     href: "/dashboard/owner/tenants",
     icon: Users,
@@ -53,6 +60,11 @@ const NAV_ITEMS: NavItem[] = [
     label: "Notices",
     href: "/dashboard/owner/notices",
     icon: Megaphone,
+  },
+  {
+    label: "Settings",
+    href: "/dashboard/owner/settings",
+    icon: Settings,
   },
 ];
 

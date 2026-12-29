@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { requireActiveSession } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import type {
   DefaultUtilityItem,
@@ -14,31 +15,12 @@ export interface ActionResult {
 }
 
 async function getAuthenticatedOwner() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return { supabase, user: null, error: "You must be logged in." };
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profileError || !profile || profile.role !== "owner") {
-    return {
-      supabase,
-      user: null,
-      error: "Only owners can manage properties and units.",
-    };
-  }
-
-  return { supabase, user, error: null };
+  const session = await requireActiveSession(["owner"]);
+  return {
+    supabase: session.supabase,
+    user: session.userId ? { id: session.userId } : null,
+    error: session.error,
+  };
 }
 
 async function resolveCaretakerId(

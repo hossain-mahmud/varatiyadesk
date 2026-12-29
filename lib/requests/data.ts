@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { getAuthorizedProperties } from "@/lib/auth/caretaker-scope";
 import {
   isRequestCategory,
   isRequestStatus,
@@ -10,22 +11,22 @@ export async function loadRequestsForActor(
   userId: string,
 ): Promise<{ requests: MaintenanceRequestRecord[]; error: string | null }> {
   const supabase = await createClient();
-  const filterCol = role === "owner" ? "owner_id" : "caretaker_id";
 
-  const { data: properties, error: propError } = await supabase
-    .from("properties")
-    .select("id, title")
-    .eq(filterCol, userId);
+  const { properties, error: propError } = await getAuthorizedProperties(
+    supabase,
+    role,
+    userId,
+  );
 
   if (propError) {
-    return { requests: [], error: propError.message };
+    return { requests: [], error: propError };
   }
 
-  const propIds = (properties ?? []).map((p) => p.id);
+  const propIds = properties.map((p) => p.id);
   if (propIds.length === 0) {
     return { requests: [], error: null };
   }
-  const propTitleMap = new Map((properties ?? []).map((p) => [p.id, p.title]));
+  const propTitleMap = new Map(properties.map((p) => [p.id, p.title]));
 
   const { data: units, error: unitError } = await supabase
     .from("units")
