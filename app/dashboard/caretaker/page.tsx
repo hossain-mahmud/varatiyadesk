@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireRole } from "@/lib/auth/server";
 import { getCaretakerAssignedPropertyIds } from "@/lib/auth/caretaker-scope";
 import { createClient } from "@/lib/supabase/server";
@@ -16,11 +17,42 @@ import {
 import {
   ArrowRight,
   Building2,
+  Calendar,
   ClipboardList,
+  MapPin,
   Receipt,
+  ShieldCheck,
+  Sparkles,
   Users,
+  Wrench,
 } from "lucide-react";
-import { Suspense } from "react";
+
+function getDhakaGreeting(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date()),
+  );
+  if (hour < 12) return "Good Morning";
+  if (hour < 17) return "Good Afternoon";
+  return "Good Evening";
+}
+
+function getCaretakerDisplayName(
+  name: string | null | undefined,
+  email: string | null | undefined,
+): string {
+  const trimmed = name?.trim();
+  if (trimmed) return trimmed;
+  if (email?.toLowerCase().startsWith("rahimmia@")) return "Rahim Mia";
+  if (email) {
+    const local = email.split("@")[0]?.replace(/[._-]+/g, " ") ?? "";
+    return local.replace(/\b\w/g, (c) => c.toUpperCase()) || "Caretaker";
+  }
+  return "Caretaker";
+}
 
 async function CaretakerDashboardContent() {
   const profile = await requireRole("caretaker");
@@ -88,7 +120,8 @@ async function CaretakerDashboardContent() {
 
         const rentDue = (rents ?? []).reduce(
           (s, r) =>
-            s + Math.max(0, Number(r.amount_due ?? 0) - Number(r.amount_paid ?? 0)),
+            s +
+            Math.max(0, Number(r.amount_due ?? 0) - Number(r.amount_paid ?? 0)),
           0,
         );
         const utilityDue = (bills ?? []).reduce(
@@ -100,88 +133,146 @@ async function CaretakerDashboardContent() {
     }
   }
 
+  const greeting = getDhakaGreeting();
+  const displayName = getCaretakerDisplayName(profile.name, profile.email);
+
   return (
     <div className="space-y-8">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Caretaker Overview
-          </h1>
-          <Badge variant="secondary">Caretaker</Badge>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Welcome back, {profile.name || profile.email}. Here&apos;s what needs
-          attention across your assigned buildings.
-        </p>
-      </div>
+      {/* Hero Banner */}
+      <section className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-card via-card to-muted/50 p-6 shadow-sm sm:p-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span>VaratiyaDesk Operations Desk</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {greeting}, {displayName}!
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Monitor rent collections, meter readings, and tenant maintenance
+              requests across your assigned Dhaka buildings.
+            </p>
+          </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Badge
+              variant="secondary"
+              className="gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
+            >
+              <Calendar className="h-3.5 w-3.5" />
+              Cycle: {currentMonth}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="gap-1.5 rounded-full bg-background/70 px-3.5 py-1.5 text-xs font-medium"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              Scoped Caretaker
+            </Badge>
+          </div>
+        </div>
+      </section>
+
+      {/* KPI Strip */}
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Assigned Properties
             </CardTitle>
-            <Building2 className="h-4 w-4 text-muted-foreground" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Building2 className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{propIds.length}</p>
-            <CardDescription>Buildings under your care</CardDescription>
+            <p className="text-2xl font-bold tabular-nums">{propIds.length}</p>
+            <CardDescription className="mt-1">
+              Buildings under your care
+            </CardDescription>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Active Tenants
             </CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Users className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{activeTenantsCount}</p>
-            <CardDescription>Current occupied leases</CardDescription>
+            <p className="text-2xl font-bold tabular-nums">
+              {activeTenantsCount}
+            </p>
+            <CardDescription className="mt-1">
+              Current occupied leases
+            </CardDescription>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Pending Collections
             </CardTitle>
-            <Receipt className="h-4 w-4 text-muted-foreground" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Receipt className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold tabular-nums">
               {formatBDT(pendingCollection)}
             </p>
-            <CardDescription>Due for {currentMonth}</CardDescription>
+            <CardDescription className="mt-1">
+              Due for {currentMonth}
+            </CardDescription>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Unresolved Requests
             </CardTitle>
-            <ClipboardList className="h-4 w-4 text-muted-foreground" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              <ClipboardList className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{unresolvedRequestsCount}</p>
-            <CardDescription>Pending &amp; in progress</CardDescription>
+            <p className="text-2xl font-bold tabular-nums">
+              {unresolvedRequestsCount}
+            </p>
+            <CardDescription className="mt-1">
+              Pending &amp; in progress
+            </CardDescription>
           </CardContent>
         </Card>
-      </div>
+      </section>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+      {/* Primary Action Cards */}
+      <section className="grid gap-5 md:grid-cols-2">
+        <Card className="flex flex-col justify-between border-border/80 transition-colors hover:border-primary/40">
           <CardHeader>
-            <CardTitle className="text-lg">Billing &amp; Collection</CardTitle>
-            <CardDescription>
-              Generate monthly invoices, enter variable utility bills, and
-              receive tenant payments.
-            </CardDescription>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                <Receipt className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">Billing &amp; Collection</CardTitle>
+                <CardDescription>
+                  Monthly invoices, meter entries &amp; rent receipts
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent>
-            <Button asChild>
+          <CardContent className="space-y-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Generate monthly invoices, enter variable utility bills, and
+              receive tenant payments on site.
+            </p>
+            <Button asChild className="w-full sm:w-auto">
               <Link href="/dashboard/caretaker/billing">
                 Open Billing
                 <ArrowRight className="ml-1.5 h-4 w-4" />
@@ -190,16 +281,26 @@ async function CaretakerDashboardContent() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="flex flex-col justify-between border-border/80 transition-colors hover:border-primary/40">
           <CardHeader>
-            <CardTitle className="text-lg">Maintenance Requests</CardTitle>
-            <CardDescription>
-              Review complaints and maintenance issues submitted by tenants and
-              update their status.
-            </CardDescription>
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400">
+                <Wrench className="h-5 w-5" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">Maintenance Requests</CardTitle>
+                <CardDescription>
+                  Complaints, repairs &amp; status updates
+                </CardDescription>
+              </div>
+            </div>
           </CardHeader>
-          <CardContent>
-            <Button asChild variant="outline">
+          <CardContent className="space-y-4">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Review complaints and maintenance issues submitted by tenants and
+              update their status smoothly.
+            </p>
+            <Button asChild variant="outline" className="w-full sm:w-auto">
               <Link href="/dashboard/caretaker/requests">
                 View Requests
                 <ArrowRight className="ml-1.5 h-4 w-4" />
@@ -207,33 +308,56 @@ async function CaretakerDashboardContent() {
             </Button>
           </CardContent>
         </Card>
-      </div>
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Your Assigned Properties</CardTitle>
-          <CardDescription>
-            Your access to billing, invoices, and maintenance requests is scoped
-            exclusively to these properties.
-          </CardDescription>
+      {/* Assigned Properties */}
+      <Card className="overflow-hidden border-border/80">
+        <CardHeader className="border-b border-border/60 bg-muted/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-lg">Your Assigned Properties</CardTitle>
+              <CardDescription>
+                Your access to billing, invoices, and maintenance requests is
+                scoped exclusively to these properties.
+              </CardDescription>
+            </div>
+            {assignedProperties.length > 0 && (
+              <Badge variant="outline" className="rounded-full text-xs">
+                {assignedProperties.length} building
+                {assignedProperties.length === 1 ? "" : "s"}
+              </Badge>
+            )}
+          </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 sm:p-6">
           {assignedProperties.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No properties are currently assigned to your account. Contact your
-              building owner to get assigned.
-            </p>
+            <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center">
+              <p className="text-sm font-medium">No properties assigned yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Contact your building owner to get assigned to a building.
+              </p>
+            </div>
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
               {assignedProperties.map((prop) => (
                 <div
                   key={prop.id}
-                  className="rounded-lg border border-border bg-muted/20 p-3"
+                  className="rounded-xl border border-border/80 bg-card p-4 transition-colors hover:bg-muted/30"
                 >
-                  <p className="font-medium text-sm">{prop.title}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {prop.address}
-                  </p>
+                  <div className="flex items-start gap-3">
+                    <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/60 text-foreground">
+                      <Building2 className="h-4 w-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">
+                        {prop.title}
+                      </p>
+                      <p className="mt-1 flex items-start gap-1 text-xs text-muted-foreground">
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span className="line-clamp-2">{prop.address}</span>
+                      </p>
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -248,9 +372,18 @@ export default function CaretakerDashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="space-y-4">
-          <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
-          <div className="h-32 w-full animate-pulse rounded-lg bg-muted" />
+        <div className="space-y-6">
+          <div className="h-32 w-full animate-pulse rounded-2xl bg-muted" />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <div className="h-40 animate-pulse rounded-xl bg-muted" />
+            <div className="h-40 animate-pulse rounded-xl bg-muted" />
+          </div>
         </div>
       }
     >
