@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
+import { DemoCredentialsModal } from "@/components/auth/demo-credentials-modal";
 import {
   ArrowRight,
   Bell,
@@ -470,7 +471,7 @@ export default function Home() {
             </div>
           </div>
         </section>
-
+       <DemoCredentialsModal />
         {/* Pricing (#pricing) & Subscription Contact Form (#contact) */}
         <PricingAndContact />
       </main>
