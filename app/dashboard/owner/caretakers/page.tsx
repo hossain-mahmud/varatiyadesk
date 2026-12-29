@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseAdmin } from "@/lib/supabase/admin";
 import { normalizeAccountStatus } from "@/lib/auth/roles";
+import { parsePropertyId } from "@/lib/auth/caretaker-scope";
 import type { CaretakerRecord } from "@/lib/types/caretaker";
 import type { PropertyOption } from "@/lib/types/tenant";
 import { CaretakersManager } from "@/components/owner/caretakers-manager";
@@ -29,18 +30,26 @@ async function CaretakersContent() {
   }
 
   const properties: PropertyOption[] = (propertyRows ?? []).map((p) => ({
-    id: p.id as string,
+    id: String(p.id),
     title: p.title as string,
   }));
-  const propertyIds = properties.map((p) => p.id);
-  const propTitleMap = new Map(properties.map((p) => [p.id, p.title]));
-
-  // Map caretakerId -> Set<propertyId>
-  const assignmentsMap = new Map<string, Set<string>>();
+  const propertyIds = (propertyRows ?? [])
+    .map((p) => parsePropertyId(p.id))
+    .filter((id): id is number => id !== null);
+  const propTitleMap = new Map<number, string>();
   for (const p of propertyRows ?? []) {
-    if (p.caretaker_id) {
-      const set = assignmentsMap.get(p.caretaker_id as string) ?? new Set<string>();
-      set.add(p.id as string);
+    const pid = parsePropertyId(p.id);
+    if (pid !== null) propTitleMap.set(pid, p.title as string);
+  }
+
+  // Map caretakerId -> Set<propertyId (bigint -> number)>
+  const assignmentsMap = new Map<string, Set<number>>();
+  for (const p of propertyRows ?? []) {
+    const pid = parsePropertyId(p.id);
+    if (p.caretaker_id && pid !== null) {
+      const set =
+        assignmentsMap.get(p.caretaker_id as string) ?? new Set<number>();
+      set.add(pid);
       assignmentsMap.set(p.caretaker_id as string, set);
     }
   }
@@ -57,8 +66,9 @@ async function CaretakersContent() {
     } else {
       for (const row of joinRows ?? []) {
         const cid = row.caretaker_id as string;
-        const pid = row.property_id as string;
-        const set = assignmentsMap.get(cid) ?? new Set<string>();
+        const pid = parsePropertyId(row.property_id);
+        if (pid === null) continue;
+        const set = assignmentsMap.get(cid) ?? new Set<number>();
         set.add(pid);
         assignmentsMap.set(cid, set);
       }

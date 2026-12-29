@@ -4,7 +4,7 @@ import type { NotificationType } from "@/lib/types/notification";
 export interface InsertNotificationInput {
   user_id: string;
   sender_id: string | null;
-  property_id?: string | null;
+  property_id?: string | number | null;
   type: NotificationType;
   title: string;
   message: string;

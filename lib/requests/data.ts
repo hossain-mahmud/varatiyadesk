@@ -100,7 +100,7 @@ export async function loadRequestsForActor(
         (tenantUserId && profileNameMap.get(tenantUserId)) || "Tenant",
       unit_name: unit?.unit_name ?? "Unit",
       property_title:
-        (unit && propTitleMap.get(unit.property_id)) || "Property",
+        (unit && propTitleMap.get(Number(unit.property_id))) || "Property",
     };
   });
 

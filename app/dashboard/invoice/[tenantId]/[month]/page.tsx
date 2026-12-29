@@ -4,7 +4,10 @@ import { redirect } from "next/navigation";
 import { ArrowLeft, Home } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { fetchProfileWithStatus } from "@/lib/auth/server";
-import { getCaretakerAssignedPropertyIds } from "@/lib/auth/caretaker-scope";
+import {
+  getCaretakerAssignedPropertyIds,
+  parsePropertyId,
+} from "@/lib/auth/caretaker-scope";
 import { isUserRole, getDashboardPath } from "@/lib/auth/roles";
 import { formatBDT } from "@/lib/types/property";
 import { isRentPaymentStatus, isUtilityBillStatus } from "@/lib/types/billing";
@@ -131,7 +134,8 @@ async function InvoiceContent({
   let isCaretaker = property.caretaker_id === user.id;
   if (!isOwner && !isTenant && !isCaretaker && viewerProfile.role === "caretaker") {
     const assignedIds = await getCaretakerAssignedPropertyIds(supabase, user.id);
-    isCaretaker = assignedIds.includes(property.id);
+    const propId = parsePropertyId(property.id);
+    isCaretaker = propId !== null && assignedIds.includes(propId);
   }
 
   if (!isOwner && !isCaretaker && !isTenant) {

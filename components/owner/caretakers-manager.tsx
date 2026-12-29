@@ -69,12 +69,12 @@ export function CaretakersManager({
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [selectedPropertyIds, setSelectedPropertyIds] = useState<string[]>([]);
+  const [selectedPropertyIds, setSelectedPropertyIds] = useState<number[]>([]);
 
   const activeCount = caretakers.filter((c) => c.status === "active").length;
   const onHoldCount = caretakers.filter((c) => c.status === "on_hold").length;
 
-  const toggleProperty = (propertyId: string) => {
+  const toggleProperty = (propertyId: number) => {
     setSelectedPropertyIds((prev) =>
       prev.includes(propertyId)
         ? prev.filter((id) => id !== propertyId)
@@ -88,7 +88,9 @@ export function CaretakersManager({
     setPhone("");
     setEmail("");
     setPassword("");
-    setSelectedPropertyIds(properties[0] ? [properties[0].id] : []);
+    setSelectedPropertyIds(
+      properties[0] ? [Number(properties[0].id)].filter(Number.isFinite) : [],
+    );
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -99,7 +101,11 @@ export function CaretakersManager({
     setPhone(caretaker.phone ?? "");
     setEmail(caretaker.email ?? "");
     setPassword("");
-    setSelectedPropertyIds(caretaker.assigned_properties.map((p) => p.id));
+    setSelectedPropertyIds(
+      caretaker.assigned_properties
+        .map((p) => Number(p.id))
+        .filter(Number.isFinite),
+    );
     setFormError(null);
     setIsModalOpen(true);
   };
@@ -501,8 +507,10 @@ export function CaretakersManager({
                         >
                           <input
                             type="checkbox"
-                            checked={selectedPropertyIds.includes(property.id)}
-                            onChange={() => toggleProperty(property.id)}
+                            checked={selectedPropertyIds.includes(
+                              Number(property.id),
+                            )}
+                            onChange={() => toggleProperty(Number(property.id))}
                             className="h-4 w-4 rounded border border-input"
                           />
                           <span>{property.title}</span>

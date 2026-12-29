@@ -21,7 +21,7 @@ export async function loadNoticesPageData(
   }
 
   const properties: PropertyOption[] = propRows.map((p) => ({
-    id: p.id,
+    id: String(p.id),
     title: p.title,
   }));
   const propTitleMap = new Map(properties.map((p) => [p.id, p.title]));

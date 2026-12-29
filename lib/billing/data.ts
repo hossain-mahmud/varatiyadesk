@@ -74,7 +74,7 @@ export async function loadBillingData(
   }
 
   const properties: PropertyOption[] = propertyRows.map((p) => ({
-    id: p.id,
+    id: String(p.id),
     title: p.title,
   }));
 
@@ -92,7 +92,7 @@ export async function loadBillingData(
     };
   }
 
-  const propertyIds = properties.map((p) => p.id);
+  const propertyIds = properties.map((p) => Number(p.id));
   const propertyTitleMap = new Map(properties.map((p) => [p.id, p.title]));
 
   const { data: unitRows, error: unitError } = await supabase
@@ -212,7 +212,7 @@ export async function loadBillingData(
 
   const utilityBills: UtilityBillRecord[] = (rawBills ?? []).map((b) => {
     const unit = unitMap.get(b.unit_id);
-    const propertyId = unit?.property_id ?? "";
+    const propertyId = unit?.property_id != null ? String(unit.property_id) : "";
     return {
       id: b.id,
       unit_id: b.unit_id,

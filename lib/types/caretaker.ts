@@ -1,7 +1,7 @@
 import type { AccountStatus } from "@/lib/auth/roles";
 
 export interface CaretakerPropertyRef {
-  id: string;
+  id: number;
   title: string;
 }
 

@@ -26,7 +26,7 @@ ALTER TABLE public.profiles
 -- 2. Create relational join table for caretaker <-> property assignments
 CREATE TABLE IF NOT EXISTS public.caretaker_properties (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  property_id uuid NOT NULL REFERENCES public.properties(id) ON DELETE CASCADE,
+  property_id bigint NOT NULL REFERENCES public.properties(id) ON DELETE CASCADE,
   caretaker_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   assigned_by uuid REFERENCES public.profiles(id) ON DELETE SET NULL,
   assigned_at timestamptz NOT NULL DEFAULT now(),
@@ -80,8 +80,9 @@ CREATE POLICY "caretakers_read_own_assignments"
   USING (caretaker_id = auth.uid());
 
 -- 5. Helper function: verify user is an active caretaker assigned to a property
+DROP FUNCTION IF EXISTS public.is_active_caretaker_for_property(uuid, uuid);
 CREATE OR REPLACE FUNCTION public.is_active_caretaker_for_property(
-  p_property_id uuid,
+  p_property_id bigint,
   p_user_id uuid
 )
 RETURNS boolean

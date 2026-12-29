@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireActiveSession } from "@/lib/auth/server";
+import { parsePropertyId } from "@/lib/auth/caretaker-scope";
 import { getSupabaseAdmin, MISSING_SERVICE_ROLE_ERROR } from "@/lib/supabase/admin";
 import { normalizeAccountStatus, type AccountStatus } from "@/lib/auth/roles";
 
@@ -23,9 +24,18 @@ function revalidateCaretakerPaths() {
 async function verifyOwnerOwnsProperties(
   supabase: Awaited<ReturnType<typeof requireActiveSession>>["supabase"],
   ownerId: string,
-  propertyIds: string[],
-): Promise<{ validIds: string[]; error: string | null }> {
-  const uniqueIds = Array.from(new Set(propertyIds.filter(Boolean)));
+  propertyIds: Array<number | string>,
+): Promise<{ validIds: number[]; error: string | null }> {
+  const uniqueIds = Array.from(
+    new Set(
+      propertyIds
+        .map((id) => parsePropertyId(id))
+        .filter((id): id is number => id !== null),
+    ),
+  );
+  if (propertyIds.length > 0 && uniqueIds.length === 0) {
+    return { validIds: [], error: "Invalid property ID(s) provided." };
+  }
   if (uniqueIds.length === 0) {
     return { validIds: [], error: null };
   }
@@ -40,7 +50,11 @@ async function verifyOwnerOwnsProperties(
     return { validIds: [], error: error.message };
   }
 
-  const ownedSet = new Set((ownedRows ?? []).map((r) => r.id as string));
+  const ownedSet = new Set(
+    (ownedRows ?? [])
+      .map((r) => parsePropertyId(r.id))
+      .filter((id): id is number => id !== null),
+  );
   const unauthorized = uniqueIds.filter((id) => !ownedSet.has(id));
   if (unauthorized.length > 0) {
     return {
@@ -57,7 +71,7 @@ export async function createAndAssignCaretakerAction(input: {
   phone: string;
   email: string;
   password: string;
-  property_ids: string[];
+  property_ids: Array<number | string>;
 }): Promise<CaretakerActionResult> {
   const session = await requireActiveSession(["owner"]);
   if (session.error || !session.userId) {
@@ -268,7 +282,7 @@ export async function updateCaretakerAction(input: {
   phone: string;
   email?: string;
   new_password?: string;
-  property_ids: string[];
+  property_ids: Array<number | string>;
 }): Promise<CaretakerActionResult> {
   const session = await requireActiveSession(["owner"]);
   if (session.error || !session.userId) {
@@ -316,7 +330,9 @@ export async function updateCaretakerAction(input: {
     .from("properties")
     .select("id")
     .eq("owner_id", ownerId);
-  const ownerPropIds = (ownerProps ?? []).map((p) => p.id as string);
+  const ownerPropIds = (ownerProps ?? [])
+    .map((p) => parsePropertyId(p.id))
+    .filter((id): id is number => id !== null);
 
   const { data: targetProfile } = await supabaseAdmin
     .from("profiles")
@@ -478,7 +494,9 @@ export async function setCaretakerStatusAction(input: {
     .from("properties")
     .select("id")
     .eq("owner_id", ownerId);
-  const ownerPropIds = (ownerProps ?? []).map((p) => p.id as string);
+  const ownerPropIds = (ownerProps ?? [])
+    .map((p) => parsePropertyId(p.id))
+    .filter((id): id is number => id !== null);
 
   if (ownerPropIds.length === 0) {
     return { success: false, error: "No owned properties found." };

@@ -48,7 +48,9 @@ export async function sendNoticeAction(input: {
 
   const properties =
     input.property_id && input.property_id !== "all"
-      ? authorizedProps.filter((p) => p.id === input.property_id)
+      ? authorizedProps.filter(
+          (p) => String(p.id) === String(input.property_id),
+        )
       : authorizedProps;
 
   if (!properties || properties.length === 0) {
@@ -69,7 +71,7 @@ export async function sendNoticeAction(input: {
   }
 
   const unitPropMap = new Map(
-    (units ?? []).map((u) => [u.id, u.property_id as string]),
+    (units ?? []).map((u) => [u.id, Number(u.property_id)]),
   );
   const unitIds = (units ?? []).map((u) => u.id);
 
