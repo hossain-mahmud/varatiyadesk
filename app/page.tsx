@@ -24,9 +24,9 @@ import { PricingAndContact } from "@/components/landing/pricing-and-contact";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-const HERO_IMAGE = "/images/owner-caretaker-hero.jpg";
-const OWNER_ROLE_IMAGE =
-  "https://images.unsplash.com/photo-1556761175-5973dc0f32e7?q=80&w=800&auto=format&fit=crop";
+const HERO_IMAGE =
+  "https://images.unsplash.com/photo-1758448511578-ec292173b70c?q=80&w=880&auto=format&fit=crop";
+const OWNER_ROLE_IMAGE = "/images/owner-caretaker-hero.jpg";
 const CARETAKER_ROLE_IMAGE = "/images/maintenance-caretaker.jpg";
 const TENANT_ROLE_IMAGE = "/images/tenant-family-dhaka.jpg";
 
@@ -111,7 +111,7 @@ const ROLES = [
     tagline: "Complete visibility across every building, unit, and taka.",
     icon: ShieldCheck,
     image: OWNER_ROLE_IMAGE,
-    alt: "Property owner reviewing building analytics on laptop and tablet",
+    alt: "Dhaka building owner and caretaker reviewing rent and utility records on smartphone",
     points: [
       "Multi-building oversight with live occupancy tracking",
       "1-click monthly ৳ utility & rent invoice generation",
@@ -282,7 +282,7 @@ export default function Home() {
                 <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border bg-muted shadow-xl sm:aspect-[5/4]">
                   <Image
                     src={HERO_IMAGE}
-                    alt="Dhaka building owner and caretaker reviewing rent and utility records on smartphone"
+                    alt="Modern residential apartment building exterior"
                     fill
                     priority
                     sizes="(max-width: 1024px) 100vw, 50vw"

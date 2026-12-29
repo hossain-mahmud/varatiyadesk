@@ -32,6 +32,17 @@ interface PricingTier {
   features: string[];
 }
 
+const SHARED_FEATURES = [
+  "1st Month Free Trial",
+  "Caretaker Role Access",
+  "Printable PDF Receipts",
+  "Financial & Arrears Reports",
+  "Automated Rent & Utility Invoices",
+  "Tenant Portal",
+  "Maintenance & Complaint Desk",
+  "In-App Alerts",
+];
+
 const PRICING_TIERS: PricingTier[] = [
   {
     id: "basic",
@@ -39,13 +50,7 @@ const PRICING_TIERS: PricingTier[] = [
     subtitle: "Single Building",
     price: "৳499",
     planValue: "Basic - ৳499/mo",
-    features: [
-      "Up to 1 Building (Max 8 Flats)",
-      "1st Month Free Trial",
-      "Automated Rent & Utility Invoices",
-      "Tenant Portal",
-      "Basic Notice Board",
-    ],
+    features: ["Up to 1 Building (Max 8 Flats)", ...SHARED_FEATURES],
   },
   {
     id: "standard",
@@ -54,14 +59,7 @@ const PRICING_TIERS: PricingTier[] = [
     price: "৳999",
     planValue: "Standard - ৳999/mo",
     popular: true,
-    features: [
-      "Up to 3 Buildings (Max 25 Flats)",
-      "1st Month Free Trial",
-      "Caretaker Role Access",
-      "Printable PDF Receipts",
-      "Maintenance & Complaint Desk",
-      "In-App Alerts",
-    ],
+    features: ["Up to 3 Buildings (Max 25 Flats)", ...SHARED_FEATURES],
   },
   {
     id: "pro",
@@ -69,13 +67,7 @@ const PRICING_TIERS: PricingTier[] = [
     subtitle: "Large Complex & Developers",
     price: "৳1,999",
     planValue: "Pro - ৳1,999/mo",
-    features: [
-      "Unlimited Buildings & Flats",
-      "1st Month Free Trial",
-      "Multi-Caretaker Management",
-      "Advanced Financial & Arrears Reports",
-      "Priority Phone Support",
-    ],
+    features: ["Unlimited Buildings & Flats", ...SHARED_FEATURES],
   },
 ];
 
@@ -145,7 +137,7 @@ export function PricingAndContact() {
               1st Month Free Trial on Every Plan
             </Badge>
             <h2 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
-              Simple, transparent pricing in Bangladeshi Taka
+              Simple, transparent pricing
             </h2>
             <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
               Choose the plan that fits your buildings today. Try VaratiyaDesk
