@@ -1,17 +1,11 @@
-"use client";
-
 import { AuthButton } from "@/components/auth-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { BrandLogo } from "@/components/brand-logo";
 import { NotificationBell } from "@/components/notification-bell";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const isTenantDashboard = pathname.startsWith("/dashboard/tenant");
-
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
       <header className="sticky top-0 z-30 w-full border-b border-border bg-card">
@@ -30,7 +24,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 <div className="h-8 w-24 animate-pulse rounded-md bg-muted" />
               }
             >
-              <AuthButton hideGreeting={isTenantDashboard} />
+              <AuthButton />
             </Suspense>
           </div>
         </div>
