@@ -11,6 +11,8 @@ import { CaretakersManager } from "@/components/owner/caretakers-manager";
 async function CaretakersContent() {
   const profile = await requireRole("owner");
   const supabase = await createClient();
+  const admin = getSupabaseAdmin();
+  const db = admin ?? supabase;
 
   const { data: propertyRows, error: propError } = await supabase
     .from("properties")
@@ -33,9 +35,11 @@ async function CaretakersContent() {
     id: String(p.id),
     title: p.title as string,
   }));
+
   const propertyIds = (propertyRows ?? [])
     .map((p) => parsePropertyId(p.id))
     .filter((id): id is number => id !== null);
+
   const propTitleMap = new Map<number, string>();
   for (const p of propertyRows ?? []) {
     const pid = parsePropertyId(p.id);
@@ -47,16 +51,16 @@ async function CaretakersContent() {
   for (const p of propertyRows ?? []) {
     const pid = parsePropertyId(p.id);
     if (p.caretaker_id && pid !== null) {
-      const set =
-        assignmentsMap.get(p.caretaker_id as string) ?? new Set<number>();
+      const cid = String(p.caretaker_id);
+      const set = assignmentsMap.get(cid) ?? new Set<number>();
       set.add(pid);
-      assignmentsMap.set(p.caretaker_id as string, set);
+      assignmentsMap.set(cid, set);
     }
   }
 
   let migrationNeeded = false;
   if (propertyIds.length > 0) {
-    const { data: joinRows, error: joinError } = await supabase
+    const { data: joinRows, error: joinError } = await db
       .from("caretaker_properties")
       .select("property_id, caretaker_id")
       .in("property_id", propertyIds);
@@ -65,7 +69,7 @@ async function CaretakersContent() {
       migrationNeeded = true;
     } else {
       for (const row of joinRows ?? []) {
-        const cid = row.caretaker_id as string;
+        const cid = String(row.caretaker_id);
         const pid = parsePropertyId(row.property_id);
         if (pid === null) continue;
         const set = assignmentsMap.get(cid) ?? new Set<number>();
@@ -79,10 +83,7 @@ async function CaretakersContent() {
   const caretakers: CaretakerRecord[] = [];
 
   if (caretakerIds.length > 0) {
-    const admin = getSupabaseAdmin();
-    const client = admin ?? supabase;
-
-    const { data: profileRows, error: profErr } = await client
+    const { data: profileRows, error: profErr } = await db
       .from("profiles")
       .select("id, name, phone, email, status")
       .in("id", caretakerIds);
@@ -96,7 +97,7 @@ async function CaretakersContent() {
     }> = [];
 
     if (profErr) {
-      const { data: legacyProfiles } = await client
+      const { data: legacyProfiles } = await db
         .from("profiles")
         .select("id, name, phone")
         .in("id", caretakerIds);
@@ -105,7 +106,6 @@ async function CaretakersContent() {
       rows = (profileRows ?? []) as typeof rows;
     }
 
-    // Fetch auth emails when admin client is available and email is missing
     const emailMap = new Map<string, string>();
     if (admin) {
       await Promise.all(
