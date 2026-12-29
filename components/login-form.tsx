@@ -42,6 +42,18 @@ function LoginFormInner({
     } else if (reason === "removed" || reason === "revoked") {
       setError(getAccountBlockedMessage("removed"));
     }
+
+    const qEmail = searchParams.get("email");
+    const qPassword = searchParams.get("password");
+    if (qEmail) setEmail(qEmail);
+    if (qPassword) setPassword(qPassword);
+
+    if ((qEmail || qPassword) && typeof window !== "undefined") {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("email");
+      cleanUrl.searchParams.delete("password");
+      window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search);
+    }
   }, [searchParams]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
