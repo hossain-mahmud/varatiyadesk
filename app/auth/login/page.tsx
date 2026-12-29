@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
@@ -7,6 +8,17 @@ import { ThemeSwitcher } from "@/components/theme-switcher";
 
 const LOGIN_VISUAL_URL =
   "https://images.unsplash.com/photo-1632398461363-741a64493ab6?q=80&w=738&auto=format&fit=crop";
+
+function LoginFormFallback() {
+  return (
+    <div className="space-y-4">
+      <div className="h-7 w-40 animate-pulse rounded-md bg-muted" />
+      <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+      <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+      <div className="h-10 w-full animate-pulse rounded-md bg-muted" />
+    </div>
+  );
+}
 
 export default function LoginPage() {
   return (
@@ -25,7 +37,9 @@ export default function LoginPage() {
 
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-sm">
-            <LoginForm />
+            <Suspense fallback={<LoginFormFallback />}>
+              <LoginForm />
+            </Suspense>
           </div>
         </div>
 
