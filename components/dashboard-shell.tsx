@@ -8,7 +8,7 @@ import { Suspense } from "react";
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
-      <header className="w-full border-b border-border bg-card">
+      <header className="sticky top-0 z-30 w-full border-b border-border bg-card">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link
             href="/"

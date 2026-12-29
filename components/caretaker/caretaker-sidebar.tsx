@@ -17,7 +17,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { BrandLogo } from "@/components/brand-logo";
-import { NotificationBell } from "@/components/notification-bell";
 
 const NAV_ITEMS = [
   { label: "Overview", href: "/dashboard/caretaker", icon: LayoutDashboard },
@@ -110,7 +109,6 @@ export function CaretakerSidebar() {
           </Link>
         </div>
         <div className="flex items-center gap-1.5">
-          <NotificationBell />
           <ThemeSwitcher />
           <Button
             type="button"
@@ -187,7 +185,6 @@ export function CaretakerSidebar() {
               <p className="text-xs text-muted-foreground">Caretaker Portal</p>
             </div>
             <div className="flex items-center gap-0.5">
-              <NotificationBell />
               <ThemeSwitcher />
             </div>
           </div>

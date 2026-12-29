@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { BrandLogo } from "@/components/brand-logo";
-import { NotificationBell } from "@/components/notification-bell";
 
 interface NavItem {
   label: string;
@@ -152,7 +151,6 @@ export function OwnerSidebar() {
           </Link>
         </div>
         <div className="flex items-center gap-1.5">
-          <NotificationBell />
           <ThemeSwitcher />
           <Button
             type="button"
@@ -230,7 +228,6 @@ export function OwnerSidebar() {
               <p className="text-xs text-muted-foreground">Owner Portal</p>
             </div>
             <div className="flex items-center gap-0.5">
-              <NotificationBell />
               <ThemeSwitcher />
             </div>
           </div>
