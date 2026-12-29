@@ -19,6 +19,7 @@ import {
   isUserRole,
   normalizeAccountStatus,
 } from "@/lib/auth/roles";
+import { DemoCredentialsModal } from "@/components/auth/demo-credentials-modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,13 +28,17 @@ function LoginFormInner({
   className,
   ...props
 }: React.ComponentPropsWithoutRef<"div">) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const hasQueryCreds = Boolean(
+    searchParams.get("email") || searchParams.get("password"),
+  );
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const router = useRouter();
-  const searchParams = useSearchParams();
 
   useEffect(() => {
     const reason = searchParams.get("reason");
@@ -138,6 +143,15 @@ function LoginFormInner({
 
   return (
     <div className={cn("flex flex-col gap-6", className)} {...props}>
+      <DemoCredentialsModal
+        defaultOpen={!hasQueryCreds}
+        onSelectAccount={(demoEmail, demoPassword) => {
+          setEmail(demoEmail);
+          setPassword(demoPassword);
+          setError(null);
+        }}
+      />
+
       <div className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
           Welcome back to VaratiyaDesk
