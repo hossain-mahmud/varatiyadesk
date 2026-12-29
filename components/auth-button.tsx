@@ -3,7 +3,11 @@ import { Button } from "./ui/button";
 import { createClient } from "@/lib/supabase/server";
 import { LogoutButton } from "./logout-button";
 
-export async function AuthButton() {
+interface AuthButtonProps {
+  hideGreeting?: boolean;
+}
+
+export async function AuthButton({ hideGreeting = false }: AuthButtonProps) {
   const supabase = await createClient();
 
   // You can also use getUser() which will be slower.
@@ -13,7 +17,7 @@ export async function AuthButton() {
 
   return user ? (
     <div className="flex items-center gap-4">
-      Hey, {user.email}!
+      {!hideGreeting && <span>Hey, {user.email}!</span>}
       <LogoutButton />
     </div>
   ) : (
