@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { CaretakerSidebar } from "@/components/caretaker/caretaker-sidebar";
+import { NotificationBell } from "@/components/notification-bell";
 
 export default function CaretakerLayout({
   children,
@@ -12,6 +13,10 @@ export default function CaretakerLayout({
         <CaretakerSidebar />
       </Suspense>
       <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-background px-4 sm:px-6">
+          <div />
+          <NotificationBell />
+        </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </main>

@@ -16,6 +16,8 @@ import {
   ArrowRight,
   Building2,
   DoorOpen,
+  Megaphone,
+  Plus,
   Receipt,
   Wrench,
 } from "lucide-react";
@@ -114,182 +116,255 @@ async function OwnerDashboardContent() {
     }
   }
 
+  const totalUnits = occupiedUnits + vacantUnits;
+  const occupancyRate =
+    totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
+
   return (
-    <div className="space-y-8">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Owner Overview
-          </h1>
-          <Badge variant="secondary">Owner</Badge>
+    <div className="space-y-6 sm:space-y-8">
+      {/* Welcome Banner */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Welcome back, {profile.name || profile.email}
+              </h1>
+              <Badge variant="secondary">Owner</Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Here&apos;s your portfolio snapshot for{" "}
+              <span className="font-medium text-foreground">{currentMonth}</span>
+              .
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild size="sm">
+              <Link href="/dashboard/owner/properties">
+                <Plus className="mr-1.5 h-4 w-4" />
+                Add Property
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/dashboard/owner/billing">
+                <Receipt className="mr-1.5 h-4 w-4" />
+                Generate Invoices
+              </Link>
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/dashboard/owner/announcements">
+                <Megaphone className="mr-1.5 h-4 w-4" />
+                Send Notice
+              </Link>
+            </Button>
+          </div>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Welcome back, {profile.name || profile.email}. Here&apos;s your
-          portfolio snapshot for {currentMonth}.
-        </p>
-      </div>
+      </section>
 
       {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Total Properties
             </CardTitle>
-            <Building2 className="h-4 w-4 text-muted-foreground" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <Building2 className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{propIds.length}</p>
-            <CardDescription>Buildings &amp; plots</CardDescription>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
-              Units Occupancy
-            </CardTitle>
-            <DoorOpen className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">
-              {occupiedUnits} / {occupiedUnits + vacantUnits}
-            </p>
-            <CardDescription>
-              {occupiedUnits} occupied &middot; {vacantUnits} vacant
+            <p className="text-2xl font-bold tabular-nums">{propIds.length}</p>
+            <CardDescription className="mt-1">
+              Buildings &amp; plots
             </CardDescription>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
-              {currentMonth} Rent
+        <Card className="shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Occupancy Rate
             </CardTitle>
-            <Receipt className="h-4 w-4 text-muted-foreground" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <DoorOpen className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold tabular-nums">{occupancyRate}%</p>
+            <CardDescription className="mt-1 tabular-nums">
+              {occupiedUnits} / {totalUnits} units occupied
+              {vacantUnits > 0 ? ` · ${vacantUnits} vacant` : ""}
+            </CardDescription>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Monthly Rent ({currentMonth})
+            </CardTitle>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <Receipt className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold tabular-nums">
               {formatBDT(collectedThisMonth)}
             </p>
-            <CardDescription className="tabular-nums">
+            <CardDescription className="mt-1 tabular-nums">
               Collected &middot; {formatBDT(dueThisMonth)} due
             </CardDescription>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">
+        <Card className="shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Pending Requests
             </CardTitle>
-            <Wrench className="h-4 w-4 text-muted-foreground" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-600 dark:text-rose-400">
+              <Wrench className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">{pendingRequestsCount}</p>
-            <CardDescription>Awaiting action</CardDescription>
+            <p className="text-2xl font-bold tabular-nums">
+              {pendingRequestsCount}
+            </p>
+            <CardDescription className="mt-1">Awaiting action</CardDescription>
           </CardContent>
         </Card>
       </div>
 
-      {/* Quick Links Panels */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+      {/* Bottom 2-Column Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card className="flex flex-col shadow-sm">
+          <CardHeader className="flex flex-row items-start justify-between gap-3">
             <div>
               <CardTitle className="text-lg">Due Invoices</CardTitle>
               <CardDescription>
-                Unpaid &amp; partial invoices for {currentMonth}
+                Recent unpaid &amp; partial invoices for {currentMonth}
               </CardDescription>
             </div>
-            <Button asChild size="sm" variant="outline">
+            <Button asChild size="sm" variant="outline" className="shrink-0">
               <Link href="/dashboard/owner/billing">
                 View All
                 <ArrowRight className="ml-1 h-3.5 w-3.5" />
               </Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1">
             {dueInvoices.length === 0 ? (
-              <p className="py-4 text-sm text-muted-foreground">
+              <p className="py-6 text-center text-sm text-muted-foreground">
                 No unpaid invoices for {currentMonth}.
               </p>
             ) : (
-              <div className="divide-y divide-border">
-                {dueInvoices.map((inv) => (
-                  <div
-                    key={inv.id}
-                    className="flex items-center justify-between py-2.5 text-sm"
-                  >
-                    <div>
-                      <p className="font-medium tabular-nums">
-                        {inv.billing_month}
-                      </p>
-                      <p className="text-xs text-muted-foreground tabular-nums">
-                        Balance: {formatBDT(inv.balance)}
-                      </p>
-                    </div>
-                    <Button asChild size="sm" variant="ghost">
-                      <Link
-                        href={`/dashboard/invoice/${inv.tenant_id}/${inv.billing_month}`}
-                      >
-                        View Invoice
-                      </Link>
-                    </Button>
-                  </div>
-                ))}
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[320px] text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
+                      <th className="pb-2.5 pr-3">Month</th>
+                      <th className="pb-2.5 pr-3">Balance</th>
+                      <th className="pb-2.5 pr-3">Status</th>
+                      <th className="pb-2.5 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {dueInvoices.map((inv) => (
+                      <tr key={inv.id}>
+                        <td className="whitespace-nowrap py-3 pr-3 font-medium tabular-nums">
+                          {inv.billing_month}
+                        </td>
+                        <td className="whitespace-nowrap py-3 pr-3 tabular-nums">
+                          {formatBDT(inv.balance)}
+                        </td>
+                        <td className="whitespace-nowrap py-3 pr-3">
+                          <Badge
+                            variant={
+                              inv.status === "partial"
+                                ? "secondary"
+                                : "destructive"
+                            }
+                            className="capitalize"
+                          >
+                            {inv.status}
+                          </Badge>
+                        </td>
+                        <td className="whitespace-nowrap py-3 text-right">
+                          <Button asChild size="sm" variant="ghost">
+                            <Link
+                              href={`/dashboard/invoice/${inv.tenant_id}/${inv.billing_month}`}
+                            >
+                              View Invoice
+                            </Link>
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+        <Card className="flex flex-col shadow-sm">
+          <CardHeader className="flex flex-row items-start justify-between gap-3">
             <div>
               <CardTitle className="text-lg">Recent Requests</CardTitle>
               <CardDescription>
                 Latest complaints &amp; maintenance items
               </CardDescription>
             </div>
-            <Button asChild size="sm" variant="outline">
+            <Button asChild size="sm" variant="outline" className="shrink-0">
               <Link href="/dashboard/owner/requests">
                 View All
                 <ArrowRight className="ml-1 h-3.5 w-3.5" />
               </Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1">
             {recentRequests.length === 0 ? (
-              <p className="py-4 text-sm text-muted-foreground">
+              <p className="py-6 text-center text-sm text-muted-foreground">
                 No maintenance requests yet.
               </p>
             ) : (
-              <div className="divide-y divide-border">
-                {recentRequests.map((req) => (
-                  <div
-                    key={req.id}
-                    className="flex items-center justify-between gap-2 py-2.5 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{req.subject}</p>
-                      <p className="text-xs capitalize text-muted-foreground">
-                        {req.category}
-                      </p>
-                    </div>
-                    <Badge
-                      variant={
-                        req.status === "resolved"
-                          ? "default"
-                          : req.status === "in_progress"
-                            ? "secondary"
-                            : "destructive"
-                      }
-                      className="shrink-0 capitalize"
-                    >
-                      {req.status.replace("_", " ")}
-                    </Badge>
-                  </div>
-                ))}
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[320px] text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-left text-xs font-medium text-muted-foreground">
+                      <th className="pb-2.5 pr-3">Subject</th>
+                      <th className="pb-2.5 pr-3">Category</th>
+                      <th className="pb-2.5 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {recentRequests.map((req) => (
+                      <tr key={req.id}>
+                        <td className="max-w-[200px] truncate py-3 pr-3 font-medium">
+                          {req.subject}
+                        </td>
+                        <td className="whitespace-nowrap py-3 pr-3 capitalize text-muted-foreground">
+                          {req.category}
+                        </td>
+                        <td className="whitespace-nowrap py-3 text-right">
+                          <Badge
+                            variant={
+                              req.status === "resolved"
+                                ? "default"
+                                : req.status === "in_progress"
+                                  ? "secondary"
+                                  : "destructive"
+                            }
+                            className="shrink-0 capitalize"
+                          >
+                            {req.status.replace("_", " ")}
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </CardContent>
@@ -303,9 +378,18 @@ export default function OwnerDashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="space-y-4">
-          <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
-          <div className="h-32 w-full animate-pulse rounded-lg bg-muted" />
+        <div className="space-y-6">
+          <div className="h-24 w-full animate-pulse rounded-xl bg-muted" />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+          </div>
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div className="h-64 animate-pulse rounded-xl bg-muted" />
+            <div className="h-64 animate-pulse rounded-xl bg-muted" />
+          </div>
         </div>
       }
     >
