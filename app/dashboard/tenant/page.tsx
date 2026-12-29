@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { requireRole } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { formatBDT } from "@/lib/types/property";
@@ -18,13 +19,19 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
+  AlertCircle,
   Banknote,
+  Building2,
   CalendarDays,
+  CheckCircle2,
+  Clock,
   FileText,
   Home,
+  KeyRound,
   Receipt,
+  Sparkles,
+  Wrench,
 } from "lucide-react";
-import { Suspense } from "react";
 import { ChangePasswordCard } from "@/components/tenant/change-password-card";
 import { TenantRequestsCard } from "@/components/tenant/requests-card";
 
@@ -37,6 +44,30 @@ function formatDate(dateStr: string | null): string {
     month: "short",
     year: "numeric",
   });
+}
+
+function getDhakaGreeting(): string {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date()),
+  );
+  if (hour < 12) return "Good Morning";
+  if (hour < 17) return "Good Afternoon";
+  return "Good Evening";
+}
+
+function getDisplayName(name: string | null | undefined, email: string | null | undefined): string {
+  const trimmed = name?.trim();
+  if (trimmed) return trimmed;
+  if (email?.toLowerCase().startsWith("kamal.demo@")) return "Md. Kamal Hossain";
+  if (email) {
+    const local = email.split("@")[0]?.replace(/[._-]+/g, " ") ?? "";
+    return local.replace(/\b\w/g, (c) => c.toUpperCase()) || "Resident";
+  }
+  return "Resident";
 }
 
 async function TenantDashboardContent() {
@@ -136,152 +167,265 @@ async function TenantDashboardContent() {
     }));
   }
 
+  const greeting = getDhakaGreeting();
+  const displayName = getDisplayName(profile.name, profile.email);
+  const totalDue = invoices.reduce(
+    (sum, inv) => sum + Math.max(0, inv.total_billed - inv.amount_paid),
+    0,
+  );
+  const openRequestsCount = requests.filter(
+    (req) => req.status !== "resolved",
+  ).length;
+  const latestInvoice = invoices[0] ?? null;
+
   return (
     <div className="space-y-8">
-      <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Tenant Dashboard
-          </h1>
-          <Badge variant="secondary">Tenant</Badge>
+      {/* Hero Greeting Banner */}
+      <section className="relative overflow-hidden rounded-2xl border border-border bg-gradient-to-br from-card via-card to-muted/50 p-6 shadow-sm sm:p-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              <span>VaratiyaDesk Resident Portal</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
+              {greeting}, {displayName}!
+            </h1>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+              Here is a clear snapshot of your apartment lease, monthly rent &amp;
+              utility statements, and active maintenance tickets.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Badge
+              variant="secondary"
+              className="gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium"
+            >
+              <Building2 className="h-3.5 w-3.5" />
+              {propertyTitle}
+            </Badge>
+            <Badge
+              variant="outline"
+              className="gap-1.5 rounded-full bg-background/70 px-3.5 py-1.5 text-xs font-medium capitalize"
+            >
+              <Home className="h-3.5 w-3.5" />
+              Unit {unitName} &middot; {tenantRecord?.lease_status ?? "Active"}
+            </Badge>
+          </div>
         </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Welcome back, {profile.name || profile.email}. View your unit,
-          monthly invoices, and maintenance requests.
-        </p>
-      </div>
+      </section>
 
-      {/* Lease Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Property</CardTitle>
-            <Home className="h-4 w-4 text-muted-foreground" />
+      {/* KPI Cards */}
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Outstanding Balance
+            </CardTitle>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              <AlertCircle className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-lg font-bold leading-tight">{propertyTitle}</p>
-            <CardDescription className="mt-0.5">
-              Assigned property
+            <p className="text-2xl font-bold tabular-nums">
+              {tenantRecord ? formatBDT(totalDue) : "—"}
+            </p>
+            <CardDescription className="mt-1">
+              {totalDue === 0 && tenantRecord
+                ? "All recorded bills are settled"
+                : latestInvoice
+                  ? `Latest cycle: ${latestInvoice.billing_month}`
+                  : "No pending dues"}
             </CardDescription>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Unit Name</CardTitle>
-            <Receipt className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <p className="text-2xl font-bold">{unitName}</p>
-            <CardDescription className="capitalize">
-              Lease: {tenantRecord?.lease_status ?? "—"}
-            </CardDescription>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Base Rent</CardTitle>
-            <Banknote className="h-4 w-4 text-muted-foreground" />
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Monthly Base Rent
+            </CardTitle>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              <Banknote className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold tabular-nums">
               {tenantRecord ? formatBDT(baseRent) : "—"}
             </p>
-            <CardDescription>Per month (excl. utilities)</CardDescription>
+            <CardDescription className="mt-1">
+              Excludes variable utility meters
+            </CardDescription>
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">Move-in Date</CardTitle>
-            <CalendarDays className="h-4 w-4 text-muted-foreground" />
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Assigned Residence
+            </CardTitle>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Receipt className="h-4 w-4" />
+            </div>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold">
-              {formatDate(tenantRecord?.move_in_date ?? null)}
-            </p>
-            <CardDescription>Lease start</CardDescription>
+            <p className="truncate text-xl font-bold">{unitName}</p>
+            <CardDescription className="mt-1 truncate">
+              {propertyTitle}
+            </CardDescription>
           </CardContent>
         </Card>
-      </div>
+
+        <Card className="border-border/80 transition-colors hover:border-primary/40">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Lease Start &amp; Tickets
+            </CardTitle>
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-muted text-foreground">
+              <CalendarDays className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="text-xl font-bold">
+              {formatDate(tenantRecord?.move_in_date ?? null)}
+            </p>
+            <CardDescription className="mt-1 flex items-center gap-1.5">
+              <Wrench className="h-3.5 w-3.5" />
+              {openRequestsCount} open request{openRequestsCount === 1 ? "" : "s"}
+            </CardDescription>
+          </CardContent>
+        </Card>
+      </section>
 
       {/* Monthly Invoices */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">Monthly Invoices</CardTitle>
+      <Card className="overflow-hidden border-border/80">
+        <CardHeader className="border-b border-border/60 bg-muted/20">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-background">
+                <FileText className="h-4 w-4 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-lg">Monthly Invoices</CardTitle>
+                <CardDescription>
+                  Itemized rent &amp; utility statements ready to view or print.
+                </CardDescription>
+              </div>
+            </div>
+            {invoices.length > 0 && (
+              <Badge variant="outline" className="rounded-full text-xs">
+                {invoices.length} statement{invoices.length === 1 ? "" : "s"}
+              </Badge>
+            )}
           </div>
-          <CardDescription>
-            View and print your itemized monthly rent &amp; utility invoices.
-          </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 sm:p-6">
           {!tenantRecord || invoices.length === 0 ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              No monthly invoices have been generated yet.
-            </p>
+            <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-10 text-center">
+              <p className="text-sm font-medium">No monthly invoices yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Once your building generates a monthly bill, it will appear here.
+              </p>
+            </div>
           ) : (
-            <div className="divide-y divide-border">
-              {invoices.map((inv) => (
-                <div
-                  key={inv.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3"
-                >
-                  <div className="space-y-0.5">
-                    <p className="font-semibold tabular-nums">
-                      {inv.billing_month}
-                    </p>
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      Rent {formatBDT(inv.base_rent)} + Utilities{" "}
-                      {formatBDT(inv.utility_total)} ={" "}
-                      <strong className="text-foreground">
-                        {formatBDT(inv.total_billed)}
-                      </strong>{" "}
-                      &middot; Paid {formatBDT(inv.amount_paid)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge
-                      variant={
-                        inv.status === "paid"
-                          ? "default"
-                          : inv.status === "partial"
-                            ? "secondary"
-                            : "destructive"
-                      }
-                      className="capitalize"
-                    >
-                      {inv.status}
-                    </Badge>
-                    <Button asChild size="sm" variant="outline">
+            <div className="space-y-3">
+              {invoices.map((inv) => {
+                const due = Math.max(0, inv.total_billed - inv.amount_paid);
+                return (
+                  <div
+                    key={inv.id}
+                    className="flex flex-col gap-4 rounded-xl border border-border/80 bg-card p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-base font-semibold tabular-nums">
+                          {inv.billing_month}
+                        </p>
+                        <Badge
+                          variant={
+                            inv.status === "paid"
+                              ? "default"
+                              : inv.status === "partial"
+                                ? "secondary"
+                                : "destructive"
+                          }
+                          className="gap-1 capitalize"
+                        >
+                          {inv.status === "paid" ? (
+                            <CheckCircle2 className="h-3 w-3" />
+                          ) : (
+                            <Clock className="h-3 w-3" />
+                          )}
+                          {inv.status}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground tabular-nums">
+                        Rent {formatBDT(inv.base_rent)} + Utilities{" "}
+                        {formatBDT(inv.utility_total)} ={" "}
+                        <strong className="text-foreground">
+                          {formatBDT(inv.total_billed)}
+                        </strong>{" "}
+                        &middot; Paid{" "}
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          {formatBDT(inv.amount_paid)}
+                        </span>
+                        {due > 0 && (
+                          <>
+                            {" "}
+                            &middot; Due{" "}
+                            <span className="font-medium text-amber-600 dark:text-amber-400">
+                              {formatBDT(due)}
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    <Button asChild size="sm" variant="outline" className="shrink-0">
                       <Link
                         href={`/dashboard/invoice/${tenantRecord.id}/${inv.billing_month}`}
                       >
-                        <FileText className="mr-1 h-3.5 w-3.5" />
+                        <FileText className="mr-1.5 h-3.5 w-3.5" />
                         View / Print Invoice
                       </Link>
                     </Button>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>
       </Card>
 
-      {/* Complaints & Maintenance Requests */}
-      {tenantRecord && (
-        <TenantRequestsCard
-          tenantId={tenantRecord.id}
-          unitId={tenantRecord.unit_id}
-          requests={requests}
-        />
-      )}
-
-      {/* Change Password */}
-      <ChangePasswordCard userEmail={profile.email} />
+      {/* Complaints, Maintenance & Account Security */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {tenantRecord && (
+          <div className={tenantRecord ? "lg:col-span-7" : "lg:col-span-12"}>
+            <TenantRequestsCard
+              tenantId={tenantRecord.id}
+              unitId={tenantRecord.unit_id}
+              requests={requests}
+            />
+          </div>
+        )}
+        <div className={tenantRecord ? "lg:col-span-5" : "lg:col-span-12"}>
+          <Card className="border-border/80">
+            <CardHeader className="pb-3">
+              <div className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-muted-foreground" />
+                <CardTitle className="text-base">Account Security</CardTitle>
+              </div>
+              <CardDescription>
+                Update your password anytime to keep your resident account safe.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-0">
+              <ChangePasswordCard userEmail={profile.email} />
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
@@ -290,10 +434,15 @@ export default function TenantDashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="space-y-4">
-          <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
-          <div className="h-32 w-full animate-pulse rounded-lg bg-muted" />
-          <div className="h-48 w-full animate-pulse rounded-lg bg-muted" />
+        <div className="space-y-6">
+          <div className="h-32 w-full animate-pulse rounded-2xl bg-muted" />
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted" />
+          </div>
+          <div className="h-60 w-full animate-pulse rounded-xl bg-muted" />
         </div>
       }
     >
